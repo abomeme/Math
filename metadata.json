@@ -1,0 +1,6 @@
+{
+  "name": "أكاديمية الرياضيات التفاعلية",
+  "description": "منصة تعليمية تفاعلية متكاملة لطلاب السودان تعمل بدون إنترنت مع قلعة الأعداد الأولية ولوحة تحكم المعلم.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

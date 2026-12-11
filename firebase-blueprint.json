@@ -1,0 +1,368 @@
+{
+  "entities": {
+    "Lesson": {
+      "title": "Lesson",
+      "description": "An interactive educational lesson published by a teacher for a specific stage and grade.",
+      "type": "object",
+      "properties": {
+        "stageId": {
+          "type": "string",
+          "enum": ["primary", "intermediate", "secondary", "university"],
+          "description": "The educational stage identifier."
+        },
+        "gradeId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "The grade or university level identifier within the stage."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Arabic title of the lesson."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 400,
+          "description": "Short summary of the lesson displayed in the grade lesson list."
+        },
+        "content": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 12000,
+          "description": "Full lesson text, examples, and exercises displayed on the lesson page."
+        },
+        "iconKey": {
+          "type": "string",
+          "enum": ["castle", "calculator", "book", "compass", "cpu", "sparkles"],
+          "description": "Icon identifier for visual categorization."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether the lesson is visible to students."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the teacher who published the lesson."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the lesson was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the lesson was last updated."
+        }
+      },
+      "required": [
+        "stageId",
+        "gradeId",
+        "title",
+        "description",
+        "content",
+        "iconKey",
+        "isPublished",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Presence": {
+      "title": "Presence",
+      "description": "Anonymous live presence heartbeat for counting active students currently browsing the academy.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 14,
+          "maxLength": 40,
+          "pattern": "^stu_[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous per-session identifier matching the document ID."
+        },
+        "stageId": {
+          "type": "string",
+          "enum": ["home", "primary", "intermediate", "secondary", "university", "lesson"],
+          "description": "Current section of the academy."
+        },
+        "isOnline": {
+          "type": "boolean",
+          "description": "Whether the session is currently active."
+        },
+        "lastActive": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last heartbeat."
+        }
+      },
+      "required": ["sessionId", "stageId", "isOnline", "lastActive"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Student public achievement record for the academy leaderboard (no PII).",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 14,
+          "maxLength": 40,
+          "pattern": "^stu_[a-zA-Z0-9_\\-]+$",
+          "description": "Persistent student device ID matching the document ID."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Student display name shown on the leaderboard."
+        },
+        "totalScore": {
+          "type": "number",
+          "description": "Sum of best scores across the 20 exams (0 to 100)."
+        },
+        "passedExams": {
+          "type": "number",
+          "description": "Number of exams passed with 3/5 or more (0 to 20)."
+        },
+        "completedLessons": {
+          "type": "number",
+          "description": "Count of completed interactive lessons (0 to 200)."
+        },
+        "averagePercent": {
+          "type": "number",
+          "description": "Average percentage score across attempted exams (0 to 100)."
+        },
+        "medalTier": {
+          "type": "string",
+          "enum": ["none", "bronze", "silver", "gold", "diamond", "crown"],
+          "description": "Highest earned medal or royal crown tier."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest score update."
+        }
+      },
+      "required": [
+        "studentId",
+        "studentName",
+        "totalScore",
+        "passedExams",
+        "completedLessons",
+        "averagePercent",
+        "medalTier",
+        "updatedAt"
+      ]
+    },
+    "AcademyStats": {
+      "title": "AcademyStats",
+      "description": "Aggregate academy telemetry counters such as PWA installations.",
+      "type": "object",
+      "properties": {
+        "installCount": {
+          "type": "number",
+          "description": "Total number of recorded PWA app installations."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest counter increment."
+        }
+      },
+      "required": ["installCount", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted teacher/admin document authorizing curriculum publishing.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["teacher", "admin"],
+          "description": "Role label for the teacher account."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin record was created."
+        }
+      },
+      "required": ["role", "createdAt"]
+    },
+    "VoiceClip": {
+      "title": "VoiceClip",
+      "description": "Short teacher-recorded voice narration clip played at the Prime Fortress palace gates.",
+      "type": "object",
+      "properties": {
+        "clipId": {
+          "type": "string",
+          "enum": [
+            "home_welcome",
+            "demo_intro",
+            "demo_gate_2",
+            "demo_gate_3",
+            "demo_gate_5",
+            "demo_gate_7",
+            "demo_outro",
+            "secret_2",
+            "secret_5",
+            "secret_3",
+            "secret_7",
+            "guard_2",
+            "guard_5",
+            "guard_3",
+            "guard_7",
+            "alarm_wrong",
+            "praise_correct",
+            "verdict_prime",
+            "verdict_composite",
+            "special_one",
+            "special_two"
+          ],
+          "description": "Identifier of the guided demo, gate, or feedback voice slot."
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Teacher display name attributed to the recording."
+        },
+        "audioDataUrl": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 600000,
+          "pattern": "^data:audio/[a-zA-Z0-9.+\\-; =]+;base64,[A-Za-z0-9+/=]+$",
+          "description": "Compressed speech audio data URI (<= 600 KB, up to 60 seconds)."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the verified teacher."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the clip was saved."
+        }
+      },
+      "required": ["clipId", "teacherName", "audioDataUrl", "authorUid", "updatedAt"]
+    },
+    "StudentReport": {
+      "title": "StudentReport",
+      "description": "Shareable live progress summary and 20-exam score code for parent follow-up via direct link (no PII).",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 14,
+          "maxLength": 40,
+          "pattern": "^stu_[a-zA-Z0-9_\\-]+$",
+          "description": "Persistent student identifier matching the document ID."
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Student display name shown on the parent report."
+        },
+        "totalScore": {
+          "type": "number",
+          "description": "Sum of best scores across the 20 exams (0 to 100)."
+        },
+        "passedExams": {
+          "type": "number",
+          "description": "Number of exams passed with 3/5 or more (0 to 20)."
+        },
+        "attemptedExams": {
+          "type": "number",
+          "description": "Number of exams attempted at least once (0 to 20)."
+        },
+        "totalAttempts": {
+          "type": "number",
+          "description": "Total quiz attempts across all exams (0 to 5000)."
+        },
+        "completedLessons": {
+          "type": "number",
+          "description": "Count of completed lessons (0 to 200)."
+        },
+        "averagePercent": {
+          "type": "number",
+          "description": "Average percentage score across attempted exams (0 to 100)."
+        },
+        "overallPercent": {
+          "type": "number",
+          "description": "Overall completion percentage across 20 exams (0 to 100)."
+        },
+        "medalTier": {
+          "type": "string",
+          "enum": ["none", "bronze", "silver", "gold", "diamond", "crown"],
+          "description": "Highest earned medal or royal crown tier."
+        },
+        "examScoresCode": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 20,
+          "pattern": "^[0-5-]{20}$",
+          "description": "20-character score map where each char is '-' (unattempted) or '0'-'5' best score for exam 1..20."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest synced student progress."
+        }
+      },
+      "required": [
+        "studentId",
+        "studentName",
+        "totalScore",
+        "passedExams",
+        "attemptedExams",
+        "totalAttempts",
+        "completedLessons",
+        "averagePercent",
+        "overallPercent",
+        "medalTier",
+        "examScoresCode",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/Lesson" },
+      "description": "Published interactive lessons created by teachers across all stages and grades."
+    },
+    "/presence/{sessionId}": {
+      "schema": { "$ref": "#/entities/Presence" },
+      "description": "Anonymous active student heartbeats used to compute live online student count."
+    },
+    "/leaderboard/{studentId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public student leaderboard entries showing student names, exam scores, and medals."
+    },
+    "/studentReports/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentReport" },
+      "description": "Direct-link student progress reports enabling parents to verify their child's level and exam scores."
+    },
+    "/stats/{statId}": {
+      "schema": { "$ref": "#/entities/AcademyStats" },
+      "description": "Singleton academy statistics document at /stats/academy storing PWA install counts."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Verified teacher/admin records for RBAC."
+    },
+    "/voiceClips/{clipId}": {
+      "schema": { "$ref": "#/entities/VoiceClip" },
+      "description": "Teacher-recorded Arabic audio clips for the four palace guard gates and feedback."
+    }
+  }
+}

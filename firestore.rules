@@ -1,0 +1,442 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStudentId(id) {
+      return id is string && id.size() >= 14 && id.size() <= 40 && id.matches('^stu_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'mf39343934@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidLesson(data) {
+      return data.keys().hasAll([
+          'stageId',
+          'gradeId',
+          'title',
+          'description',
+          'content',
+          'iconKey',
+          'isPublished',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'stageId',
+          'gradeId',
+          'title',
+          'description',
+          'content',
+          'iconKey',
+          'isPublished',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.stageId is string
+        && data.stageId in ['primary', 'intermediate', 'secondary', 'university']
+        && data.gradeId is string
+        && data.gradeId.size() >= 2
+        && data.gradeId.size() <= 40
+        && data.gradeId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 120
+        && data.description is string
+        && data.description.size() >= 4
+        && data.description.size() <= 400
+        && data.content is string
+        && data.content.size() >= 10
+        && data.content.size() <= 12000
+        && data.iconKey is string
+        && data.iconKey in ['castle', 'calculator', 'book', 'compass', 'cpu', 'sparkles']
+        && data.isPublished is bool
+        && data.authorUid is string
+        && data.authorUid.size() >= 1
+        && data.authorUid.size() <= 128
+        && data.authorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPresence(data, sessionId) {
+      return data.keys().hasAll(['sessionId', 'stageId', 'isOnline', 'lastActive'])
+        && data.keys().hasOnly(['sessionId', 'stageId', 'isOnline', 'lastActive'])
+        && data.sessionId is string
+        && data.sessionId.size() >= 14
+        && data.sessionId.size() <= 40
+        && data.sessionId == sessionId
+        && data.stageId is string
+        && data.stageId in ['home', 'primary', 'intermediate', 'secondary', 'university', 'lesson']
+        && data.isOnline is bool
+        && data.lastActive is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, studentId) {
+      return data.keys().hasAll([
+          'studentId',
+          'studentName',
+          'totalScore',
+          'passedExams',
+          'completedLessons',
+          'averagePercent',
+          'medalTier',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'studentId',
+          'studentName',
+          'totalScore',
+          'passedExams',
+          'completedLessons',
+          'averagePercent',
+          'medalTier',
+          'updatedAt'
+        ])
+        && data.studentId is string
+        && data.studentId.size() >= 14
+        && data.studentId.size() <= 40
+        && data.studentId == studentId
+        && data.studentName is string
+        && data.studentName.size() >= 2
+        && data.studentName.size() <= 40
+        && data.totalScore is int
+        && data.totalScore >= 0
+        && data.totalScore <= 100
+        && data.passedExams is int
+        && data.passedExams >= 0
+        && data.passedExams <= 20
+        && data.completedLessons is int
+        && data.completedLessons >= 0
+        && data.completedLessons <= 200
+        && data.averagePercent is int
+        && data.averagePercent >= 0
+        && data.averagePercent <= 100
+        && data.medalTier is string
+        && data.medalTier in ['none', 'bronze', 'silver', 'gold', 'diamond', 'crown']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAcademyStats(data) {
+      return data.keys().hasAll(['installCount', 'updatedAt'])
+        && data.keys().hasOnly(['installCount', 'updatedAt'])
+        && data.installCount is int
+        && data.installCount >= 1
+        && data.installCount <= 10000000
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: lessons ---
+    match /lessons/{lessonId} {
+      allow get: if isValidId(lessonId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(lessonId)
+        && isValidLesson(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(lessonId)
+        && isValidLesson(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'stageId',
+          'gradeId',
+          'title',
+          'description',
+          'content',
+          'iconKey',
+          'isPublished',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(lessonId);
+    }
+
+    // --- Collection: presence (Anonymous Active Students Counter) ---
+    match /presence/{sessionId} {
+      allow get: if isValidStudentId(sessionId) && isAdmin();
+      allow list: if existing().isOnline == true || isAdmin();
+
+      allow create: if isValidStudentId(sessionId)
+        && isValidPresence(incoming(), sessionId)
+        && incoming().isOnline == true
+        && incoming().lastActive == request.time;
+
+      allow update: if isValidStudentId(sessionId)
+        && isValidPresence(incoming(), sessionId)
+        && incoming().sessionId == existing().sessionId
+        && incoming().lastActive == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['stageId', 'isOnline', 'lastActive']);
+
+      allow delete: if isAdmin() && isValidStudentId(sessionId);
+    }
+
+    // --- Collection: leaderboard (Student Names & Scores) ---
+    match /leaderboard/{studentId} {
+      allow get: if isValidStudentId(studentId) && existing().totalScore >= 0;
+      allow list: if existing().totalScore >= 0;
+
+      allow create: if isValidStudentId(studentId)
+        && isValidLeaderboardEntry(incoming(), studentId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidStudentId(studentId)
+        && isValidLeaderboardEntry(incoming(), studentId)
+        && incoming().studentId == existing().studentId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentName',
+          'totalScore',
+          'passedExams',
+          'completedLessons',
+          'averagePercent',
+          'medalTier',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidStudentId(studentId);
+    }
+
+    function isValidStudentReport(data, studentId) {
+      return data.keys().hasAll([
+          'studentId',
+          'studentName',
+          'totalScore',
+          'passedExams',
+          'attemptedExams',
+          'totalAttempts',
+          'completedLessons',
+          'averagePercent',
+          'overallPercent',
+          'medalTier',
+          'examScoresCode',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'studentId',
+          'studentName',
+          'totalScore',
+          'passedExams',
+          'attemptedExams',
+          'totalAttempts',
+          'completedLessons',
+          'averagePercent',
+          'overallPercent',
+          'medalTier',
+          'examScoresCode',
+          'updatedAt'
+        ])
+        && data.studentId is string
+        && data.studentId.size() >= 14
+        && data.studentId.size() <= 40
+        && data.studentId == studentId
+        && data.studentName is string
+        && data.studentName.size() >= 2
+        && data.studentName.size() <= 40
+        && data.totalScore is int
+        && data.totalScore >= 0
+        && data.totalScore <= 100
+        && data.passedExams is int
+        && data.passedExams >= 0
+        && data.passedExams <= 20
+        && data.attemptedExams is int
+        && data.attemptedExams >= 0
+        && data.attemptedExams <= 20
+        && data.totalAttempts is int
+        && data.totalAttempts >= 0
+        && data.totalAttempts <= 5000
+        && data.completedLessons is int
+        && data.completedLessons >= 0
+        && data.completedLessons <= 200
+        && data.averagePercent is int
+        && data.averagePercent >= 0
+        && data.averagePercent <= 100
+        && data.overallPercent is int
+        && data.overallPercent >= 0
+        && data.overallPercent <= 100
+        && data.medalTier is string
+        && data.medalTier in ['none', 'bronze', 'silver', 'gold', 'diamond', 'crown']
+        && data.examScoresCode is string
+        && data.examScoresCode.size() == 20
+        && data.examScoresCode.matches('^[0-5-]{20}$')
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: studentReports (Parent Follow-Up Live Record) ---
+    match /studentReports/{studentId} {
+      allow get: if isValidStudentId(studentId);
+      allow list: if false;
+
+      allow create: if isValidStudentId(studentId)
+        && isValidStudentReport(incoming(), studentId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidStudentId(studentId)
+        && isValidStudentReport(incoming(), studentId)
+        && incoming().studentId == existing().studentId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentName',
+          'totalScore',
+          'passedExams',
+          'attemptedExams',
+          'totalAttempts',
+          'completedLessons',
+          'averagePercent',
+          'overallPercent',
+          'medalTier',
+          'examScoresCode',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidStudentId(studentId);
+    }
+
+    // --- Collection: stats (Singleton Academy Install Counter) ---
+    match /stats/{statId} {
+      allow get: if statId == 'academy';
+      allow list: if false;
+
+      allow create: if statId == 'academy'
+        && isValidAcademyStats(incoming())
+        && incoming().installCount == 1
+        && incoming().updatedAt == request.time;
+
+      allow update: if statId == 'academy'
+        && isValidAcademyStats(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['installCount', 'updatedAt'])
+        && incoming().installCount == existing().installCount + 1
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    function isValidVoiceClipId(id) {
+      return id is string && id in [
+        'home_welcome',
+        'demo_intro',
+        'demo_gate_2',
+        'demo_gate_3',
+        'demo_gate_5',
+        'demo_gate_7',
+        'demo_outro',
+        'secret_2',
+        'secret_5',
+        'secret_3',
+        'secret_7',
+        'guard_2',
+        'guard_5',
+        'guard_3',
+        'guard_7',
+        'alarm_wrong',
+        'praise_correct',
+        'verdict_prime',
+        'verdict_composite',
+        'special_one',
+        'special_two'
+      ];
+    }
+
+    function isValidVoiceClip(data, clipId) {
+      return data.keys().hasAll([
+          'clipId',
+          'teacherName',
+          'audioDataUrl',
+          'authorUid',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'clipId',
+          'teacherName',
+          'audioDataUrl',
+          'authorUid',
+          'updatedAt'
+        ])
+        && data.clipId is string
+        && data.clipId == clipId
+        && data.teacherName is string
+        && data.teacherName.size() >= 2
+        && data.teacherName.size() <= 80
+        && data.audioDataUrl is string
+        && data.audioDataUrl.size() >= 32
+        && data.audioDataUrl.size() <= 600000
+        && data.audioDataUrl.matches('^data:audio/[a-zA-Z0-9.+\\-; =]+;base64,[A-Za-z0-9+/=]+$')
+        && data.authorUid is string
+        && data.authorUid.size() >= 1
+        && data.authorUid.size() <= 128
+        && data.authorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: voiceClips (Teacher Voice Studio) ---
+    match /voiceClips/{clipId} {
+      allow get: if isValidVoiceClipId(clipId) && existing().audioDataUrl.size() >= 32;
+      allow list: if existing().audioDataUrl.size() >= 32 || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidVoiceClipId(clipId)
+        && isValidVoiceClip(incoming(), clipId)
+        && incoming().authorUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidVoiceClipId(clipId)
+        && isValidVoiceClip(incoming(), clipId)
+        && incoming().clipId == existing().clipId
+        && incoming().authorUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'teacherName',
+          'audioDataUrl',
+          'authorUid',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidVoiceClipId(clipId);
+    }
+
+    // --- Collection: admins (RBAC) ---
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+  }
+}
