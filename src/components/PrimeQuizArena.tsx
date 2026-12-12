@@ -125,14 +125,14 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
   };
 
   const whatsappShareUrl = useMemo(() => {
-    const text = `👑 حصلت على التاج الملكي في «قلعة الأعداد الأولية» بمنصة تعلم الرياضيات!\nأنت البطل يا ${studentDisplayName}! وتاني ما حتواجهك أي مشكلة في مسألة الأعداد الأولية!\nأكملت ${passedCount}/20 اختباراً بنجاح 🌟`;
+    const text = `👑 حصلت على التاج الملكي في «قلعة الأعداد الأولية» بتطبيق تعلم الاعداد الاولية!\nأنت البطل يا ${studentDisplayName}! وتاني ما حتواجهك أي مشكلة في مسألة الأعداد الأولية!\nأكملت ${passedCount}/20 اختباراً بنجاح 🌟`;
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
   }, [studentDisplayName, passedCount]);
 
   // --- ROYAL CROWNING SCREEN (LEVEL 20 PASSED) ---
   if (showRoyalScreen) {
     return (
-      <section className="relative overflow-hidden rounded-3xl border border-amber-300 bg-gradient-to-b from-amber-50 via-white to-sky-50 p-6 text-center shadow-sm sm:p-10">
+      <section className="book-page relative overflow-hidden rounded-xl border border-amber-400 pr-5 pl-5 py-6 text-center sm:pr-9 sm:pl-9 sm:py-10">
         <RosesConfettiOverlay active={showCelebration} continuous />
 
         <div className="relative z-10 mx-auto max-w-2xl">
@@ -216,7 +216,7 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
       const nextLevel = activeLevel.level < 20 ? activeLevel.level + 1 : null;
 
       return (
-        <section className="relative rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-xs sm:p-10">
+        <section className="book-page relative rounded-xl pr-5 pl-5 py-6 text-center sm:pr-9 sm:pl-9 sm:py-10">
           <RosesConfettiOverlay
             active={showCelebration}
             durationMs={5000}
@@ -297,28 +297,46 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
       isAnswered && selectedOption === currentQ.correctIndex;
 
     return (
-      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
-            <p className="text-xs font-semibold text-sky-700">
+      <section className="book-page rounded-xl pr-4 pl-3.5 py-3.5 sm:pr-8 sm:pl-6 sm:py-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-300/80 pb-3">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-sky-800">
               {activeLevel.tierLabel} · السؤال {questionIdx + 1} من 5
             </p>
-            <h3 className="mt-0.5 text-lg font-extrabold text-slate-900 sm:text-xl">
+            <h3 className="book-heading mt-0.5 truncate text-lg font-bold text-slate-900 sm:text-2xl">
               {activeLevel.title}
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={() => setActiveLevelNum(null)}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
-          >
-            <ArrowRight className="h-4 w-4" />
-            <span>العودة للقائمة</span>
-          </button>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {isAnswered && (
+              <button
+                type="button"
+                onClick={handleNextQuestion}
+                className="kid-pop inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white shadow-sm transition hover:bg-emerald-700 active:scale-95 sm:px-5 sm:text-sm whitespace-nowrap"
+              >
+                <span>
+                  {questionIdx < activeLevel.questions.length - 1
+                    ? 'السؤال التالي'
+                    : 'النتيجة النهائية'}
+                </span>
+                <ArrowLeft className="h-4 w-4 shrink-0" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setActiveLevelNum(null)}
+              className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 whitespace-nowrap"
+            >
+              <ArrowRight className="h-4 w-4 shrink-0" />
+              <span>القائمة</span>
+            </button>
+          </div>
         </div>
 
         {/* Question Step Progress Bar */}
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-3 flex items-center gap-2">
           {activeLevel.questions.map((q, idx) => (
             <div
               key={q.id}
@@ -333,12 +351,31 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
           ))}
         </div>
 
-        <div className="mt-6">
-          <h4 className="text-lg font-extrabold leading-relaxed text-slate-900 sm:text-2xl">
+        <div className="mt-4">
+          {isAnswered && (
+            <div
+              className={`kid-pop mb-3 rounded-2xl border p-3 ${
+                isCorrectSelection
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                  : 'border-amber-200 bg-amber-50 text-amber-950'
+              }`}
+            >
+              <p className="text-xs font-extrabold sm:text-sm">
+                {isCorrectSelection
+                  ? `إجابة صحيحة وممتازة يا ${studentDisplayName}!`
+                  : 'إجابة غير دقيقة — الشرح:'}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed sm:text-sm">
+                {currentQ.explanation}
+              </p>
+            </div>
+          )}
+
+          <h4 className="book-heading text-lg font-bold leading-relaxed text-slate-900 sm:text-2xl">
             {currentQ.prompt}
           </h4>
 
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
             {currentQ.options.map((opt, idx) => {
               let optionClass =
                 'border-slate-200 bg-slate-50 text-slate-900 hover:border-sky-400 hover:bg-sky-50';
@@ -360,7 +397,7 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
                   type="button"
                   disabled={isAnswered}
                   onClick={() => handleSelectOption(idx)}
-                  className={`flex min-h-[56px] w-full items-center justify-between gap-3 rounded-2xl border p-4 text-right text-sm font-semibold transition sm:text-base ${optionClass}`}
+                  className={`flex min-h-[48px] w-full items-center justify-between gap-2.5 rounded-2xl border p-3 text-right text-sm font-semibold transition active:scale-[0.98] sm:min-h-[56px] sm:p-4 sm:text-base ${optionClass}`}
                 >
                   <span>{opt}</span>
                   {isAnswered && idx === currentQ.correctIndex && (
@@ -375,40 +412,6 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
               );
             })}
           </div>
-
-          {isAnswered && (
-            <div
-              className={`mt-5 rounded-2xl border p-4 ${
-                isCorrectSelection
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
-                  : 'border-amber-200 bg-amber-50 text-amber-950'
-              }`}
-            >
-              <p className="text-sm font-extrabold">
-                {isCorrectSelection
-                  ? `إجابة صحيحة وممتازة يا ${studentDisplayName}!`
-                  : 'إجابة غير دقيقة — إليك الشرح البسيط:'}
-              </p>
-              <p className="mt-1 text-sm leading-relaxed">
-                {currentQ.explanation}
-              </p>
-
-              <div className="mt-4 flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleNextQuestion}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-sky-700 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-sky-800"
-                >
-                  <span>
-                    {questionIdx < activeLevel.questions.length - 1
-                      ? 'السؤال التالي'
-                      : 'عرض النتيجة النهائية'}
-                  </span>
-                  <ArrowLeft className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          )}
         </div>
       </section>
     );
@@ -445,13 +448,13 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
   return (
     <section className="space-y-6">
       {/* Overall Progress Header */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
+      <div className="book-page rounded-xl pr-5 pl-5 py-5 sm:pr-9 sm:pl-7 sm:py-7">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <p className="text-xs font-semibold text-sky-700">
+            <p className="text-xs font-semibold text-sky-800">
               مسار التحدي الكامل · 20 اختباراً · 100 سؤال من امتحانات الصف الرابع
             </p>
-            <h2 className="mt-1 text-2xl font-extrabold text-slate-900">
+            <h2 className="book-heading mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
               تقدمك في قلعة الأعداد الأولية يا {studentDisplayName}
             </h2>
           </div>
@@ -516,10 +519,10 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
                     key={lvl.level}
                     type="button"
                     onClick={() => startLevel(lvl.level)}
-                    className={`group flex min-h-[124px] flex-col justify-between rounded-2xl border p-4 text-right transition hover:-translate-y-0.5 hover:shadow-sm ${
+                    className={`group flex min-h-[124px] flex-col justify-between rounded-xl border p-4 text-right transition hover:-translate-y-0.5 hover:shadow-sm ${
                       isPassed
-                        ? 'border-emerald-200 bg-emerald-50/50 hover:border-emerald-300'
-                        : 'border-slate-200 bg-white hover:border-sky-300'
+                        ? 'border-emerald-300 bg-emerald-50/60 hover:border-emerald-500'
+                        : 'border-stone-300 bg-[#FFFDF7] hover:border-sky-500'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">

@@ -27,7 +27,6 @@ import { soundEngine } from '../utils/soundEngine';
 interface ParentStudentReportViewProps {
   studentId: string;
   leaderboard: LeaderboardRecord[];
-  totalAvailableLessons: number;
   isOwnRecord: boolean;
   localFallbackReport?: StudentReportRecord | null;
   onEnterAcademy: () => void;
@@ -98,7 +97,6 @@ function getParentAssessment(report: StudentReportRecord): {
 export const ParentStudentReportView: React.FC<ParentStudentReportViewProps> = ({
   studentId,
   leaderboard,
-  totalAvailableLessons,
   isOwnRecord,
   localFallbackReport,
   onEnterAcademy,
@@ -266,7 +264,7 @@ export const ParentStudentReportView: React.FC<ParentStudentReportViewProps> = (
 
       {/* Loading State */}
       {loading && (
-        <section className="rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-xs">
+        <section className="book-page rounded-xl p-10 text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600" />
           <p className="mt-4 text-base font-extrabold text-slate-900">
             جارٍ فتح سجل الطالب الموثّق...
@@ -302,9 +300,9 @@ export const ParentStudentReportView: React.FC<ParentStudentReportViewProps> = (
 
       {/* Not Found State */}
       {!loading && !errorMsg && !report && (
-        <section className="rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xs sm:p-10">
-          <UserCheck className="mx-auto h-12 w-12 text-slate-300" />
-          <h1 className="mt-3 text-xl font-extrabold text-slate-900">
+        <section className="book-page rounded-xl p-8 text-center sm:p-10">
+          <UserCheck className="mx-auto h-12 w-12 text-stone-400" />
+          <h1 className="book-heading mt-3 text-xl font-bold text-slate-900 sm:text-2xl">
             لم يتم العثور على سجل محفوظ لهذا الرابط بعد
           </h1>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
@@ -317,7 +315,7 @@ export const ParentStudentReportView: React.FC<ParentStudentReportViewProps> = (
             onClick={onEnterAcademy}
             className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-sky-700 px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-sky-800"
           >
-            <span>الدخول إلى تعلم الرياضيات</span>
+            <span>الدخول إلى تعلم الاعداد الاولية</span>
           </button>
         </section>
       )}
@@ -325,18 +323,18 @@ export const ParentStudentReportView: React.FC<ParentStudentReportViewProps> = (
       {/* Verified Student Report */}
       {!loading && !errorMsg && report && (
         <>
-          <section className="rounded-3xl border-2 border-emerald-200 bg-white p-5 shadow-xs sm:p-8">
-            <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-5 md:flex-row md:items-center">
+          <section className="book-page rounded-xl border border-emerald-300 pr-5 pl-5 py-5 sm:pr-9 sm:pl-8 sm:py-8">
+            <div className="flex flex-col justify-between gap-4 border-b border-stone-300/80 pb-5 md:flex-row md:items-center">
               <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-800">
+                  <ShieldCheck className="h-4 w-4 text-emerald-700" />
                   <span>سجل الطالب الموثّق · صفحة متابعة ولي الأمر</span>
                 </div>
-                <h1 className="mt-1.5 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+                <h1 className="book-heading mt-1.5 text-2xl font-bold text-slate-900 sm:text-4xl">
                   تقرير مستوى الطالب: {report.studentName}
                 </h1>
                 <p className="mt-1 text-xs font-semibold text-slate-600 sm:text-sm">
-                  تعلم الرياضيات · إشراف الأستاذ:{' '}
+                  تعلم الاعداد الاولية · إشراف الأستاذ:{' '}
                   {TEACHER_DISPLAY_NAME}
                 </p>
                 <div className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-500">
@@ -392,18 +390,15 @@ export const ParentStudentReportView: React.FC<ParentStudentReportViewProps> = (
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-500">
-                    الدروس المكتملة
+                    نسبة الإنجاز العام
                   </span>
                   <BookCheck className="h-5 w-5 text-emerald-600" />
                 </div>
                 <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">
-                  {report.completedLessons}{' '}
-                  <span className="text-sm font-semibold text-slate-500">
-                    / {totalAvailableLessons}
-                  </span>
+                  {report.overallPercent}%
                 </p>
                 <p className="mt-1 text-xs text-slate-600">
-                  إجمالي الدروس المنجزة في الأكاديمية
+                  التقدم الكلي في لعبة الأعداد الأولية
                 </p>
               </div>
 

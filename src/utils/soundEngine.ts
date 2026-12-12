@@ -456,6 +456,35 @@ class SoundEngine {
       this.playTone(freq, offset, dur, wave, 0.16);
     });
   }
+
+  public playStarCollect() {
+    this.playTone(880, 0, 0.09, 'sine', 0.13);
+    this.playTone(1318.5, 0.07, 0.18, 'triangle', 0.14);
+  }
+
+  public playComboUp() {
+    this.playTone(587.33, 0, 0.09, 'triangle', 0.13);
+    this.playTone(783.99, 0.08, 0.09, 'triangle', 0.14);
+    this.playTone(1174.66, 0.16, 0.22, 'sine', 0.15);
+  }
+
+  public playGateUnlock() {
+    this.playTone(659.25, 0, 0.08, 'triangle', 0.12);
+    this.playTone(987.77, 0.07, 0.18, 'sine', 0.14);
+  }
+
+  public playMissionWin() {
+    const notes: [number, number, number][] = [
+      [523.25, 0.0, 0.11],
+      [659.25, 0.1, 0.11],
+      [783.99, 0.2, 0.11],
+      [1046.5, 0.3, 0.18],
+      [1318.5, 0.45, 0.36],
+    ];
+    notes.forEach(([f, off, dur]) => {
+      this.playTone(f, off, dur, 'triangle', 0.16);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

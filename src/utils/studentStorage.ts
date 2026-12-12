@@ -167,3 +167,127 @@ export function computeStudentAnalytics(state: StudentProgressState) {
     tierStats,
   };
 }
+
+export type HeroAvatarId = 'lion' | 'falcon' | 'rocket' | 'star' | 'crown';
+
+export interface HeroAvatarOption {
+  id: HeroAvatarId;
+  emoji: string;
+  label: string;
+  bgClass: string;
+  borderClass: string;
+}
+
+export const HERO_AVATARS: HeroAvatarOption[] = [
+  {
+    id: 'lion',
+    emoji: '🦁',
+    label: 'الأسد الشجاع',
+    bgClass: 'bg-amber-100',
+    borderClass: 'border-amber-400',
+  },
+  {
+    id: 'falcon',
+    emoji: '🦅',
+    label: 'الصقر الذكي',
+    bgClass: 'bg-sky-100',
+    borderClass: 'border-sky-400',
+  },
+  {
+    id: 'rocket',
+    emoji: '🚀',
+    label: 'صاروخ الفضاء',
+    bgClass: 'bg-indigo-100',
+    borderClass: 'border-indigo-400',
+  },
+  {
+    id: 'star',
+    emoji: '🌟',
+    label: 'النجم الساطع',
+    bgClass: 'bg-emerald-100',
+    borderClass: 'border-emerald-400',
+  },
+  {
+    id: 'crown',
+    emoji: '👑',
+    label: 'تاج الأبطال',
+    bgClass: 'bg-rose-100',
+    borderClass: 'border-rose-400',
+  },
+];
+
+export interface KidRewardProfile {
+  stars: number;
+  bestCombo: number;
+  missionsWon: number;
+  primesFound: number;
+  avatarId: HeroAvatarId;
+}
+
+const KID_REWARDS_KEY = 'sudan_math_academy_kid_rewards_v1';
+
+const DEFAULT_KID_REWARDS: KidRewardProfile = {
+  stars: 0,
+  bestCombo: 0,
+  missionsWon: 0,
+  primesFound: 0,
+  avatarId: 'lion',
+};
+
+export function getHeroAvatarById(id: HeroAvatarId): HeroAvatarOption {
+  return HERO_AVATARS.find((a) => a.id === id) ?? HERO_AVATARS[0];
+}
+
+export function getKidRankInfo(stars: number): {
+  title: string;
+  badgeEmoji: string;
+  nextGoal: number;
+} {
+  if (stars >= 300) {
+    return { title: 'ملك الأعداد الأولية', badgeEmoji: '👑', nextGoal: 500 };
+  }
+  if (stars >= 150) {
+    return { title: 'فارس القصر', badgeEmoji: '⚡', nextGoal: 300 };
+  }
+  if (stars >= 50) {
+    return { title: 'بطل البوابات', badgeEmoji: '🛡️', nextGoal: 150 };
+  }
+  return { title: 'مستكشف القلعة', badgeEmoji: '🌱', nextGoal: 50 };
+}
+
+export function loadKidRewards(): KidRewardProfile {
+  try {
+    const raw = localStorage.getItem(KID_REWARDS_KEY);
+    if (!raw) return { ...DEFAULT_KID_REWARDS };
+    const parsed = JSON.parse(raw) as Partial<KidRewardProfile>;
+    const validAvatar = HERO_AVATARS.some((a) => a.id === parsed.avatarId)
+      ? (parsed.avatarId as HeroAvatarId)
+      : 'lion';
+    return {
+      stars: typeof parsed.stars === 'number' && parsed.stars >= 0 ? parsed.stars : 0,
+      bestCombo:
+        typeof parsed.bestCombo === 'number' && parsed.bestCombo >= 0
+          ? parsed.bestCombo
+          : 0,
+      missionsWon:
+        typeof parsed.missionsWon === 'number' && parsed.missionsWon >= 0
+          ? parsed.missionsWon
+          : 0,
+      primesFound:
+        typeof parsed.primesFound === 'number' && parsed.primesFound >= 0
+          ? parsed.primesFound
+          : 0,
+      avatarId: validAvatar,
+    };
+  } catch {
+    return { ...DEFAULT_KID_REWARDS };
+  }
+}
+
+export function saveKidRewards(profile: KidRewardProfile): void {
+  try {
+    localStorage.setItem(KID_REWARDS_KEY, JSON.stringify(profile));
+  } catch {
+    // ignore storage errors
+  }
+}

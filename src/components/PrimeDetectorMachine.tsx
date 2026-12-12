@@ -145,15 +145,15 @@ export const PrimeDetectorMachine: React.FC<PrimeDetectorMachineProps> = ({
           };
 
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-8 shadow-xs">
+    <section className="book-page rounded-xl pr-5 pl-5 py-5 sm:pr-9 sm:pl-8 sm:py-8">
       <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
         {/* Left/Visual Column */}
         <div className="flex flex-col justify-between lg:col-span-5">
           <div>
-            <p className="text-xs font-semibold text-sky-700">
+            <p className="text-xs font-semibold text-sky-800">
               أداة التحليل التفاعلي الفوري
             </p>
-            <h2 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+            <h2 className="book-heading mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">
               آلة كشف الأرقام 🔮
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">

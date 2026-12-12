@@ -8,15 +8,21 @@ import {
   ChevronDown,
   ChevronUp,
   Crown,
+  Dices,
+  Flame,
   Hand,
+  Heart,
   Mic,
   Play,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Star,
+  Trophy,
   Volume2,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   TEACHER_DISPLAY_NAME,
@@ -24,7 +30,15 @@ import {
   type VoiceClipsMap,
 } from '../firebase';
 import { soundEngine } from '../utils/soundEngine';
-import { PlaceValueNumberInput } from './PlaceValueNumberInput';
+import {
+  getHeroAvatarById,
+  type KidRewardProfile,
+} from '../utils/studentStorage';
+import {
+  PlaceValueNumberInput,
+  numberToPlaceDigits,
+} from './PlaceValueNumberInput';
+import { RosesConfettiOverlay } from './RosesConfettiOverlay';
 
 const CASTLE_IMG =
   '/src/assets/images/prime_fortress_castle_1797004547427.jpg';
@@ -167,6 +181,20 @@ const PRACTICE_POOL = [
 
 // Curated random numbers for the automatic guided tour so the student watches multiple gates work in sequence
 const DEMO_POOL = [17, 19, 23, 25, 29, 35, 37, 49, 53, 77, 91, 111];
+
+const ADVENTURE_TIERS: number[][] = [
+  [11, 14, 15, 17, 25],
+  [19, 21, 23, 27, 51, 111],
+  [29, 35, 37, 49, 53],
+  [2, 43, 67, 77, 91],
+  [59, 71, 83, 97, 2001],
+];
+
+function buildAdventureMission(): number[] {
+  return ADVENTURE_TIERS.map(
+    (tier) => tier[Math.floor(Math.random() * tier.length)] ?? tier[0]
+  );
+}
 
 function buildDemoGateScript(
   num: number,
@@ -591,6 +619,8 @@ function buildSimulationPlan(rawNum: number): SimulationPlan {
 interface PalaceGatesSimulatorProps {
   externalNumber?: number | null;
   studentName?: string;
+  kidRewards?: KidRewardProfile;
+  onUpdateKidRewards?: (updater: (prev: KidRewardProfile) => KidRewardProfile) => void;
   voiceClips: VoiceClipsMap;
   onOpenVoiceStudio: () => void;
 }
@@ -598,9 +628,22 @@ interface PalaceGatesSimulatorProps {
 export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
   externalNumber,
   studentName,
+  kidRewards,
+  onUpdateKidRewards,
   voiceClips,
   onOpenVoiceStudio,
 }) => {
+  const [playMode, setPlayMode] = useState<'explore' | 'adventure'>('explore');
+  const [missionNumbers, setMissionNumbers] = useState<number[]>(() =>
+    buildAdventureMission()
+  );
+  const [missionRoundIndex, setMissionRoundIndex] = useState<number>(0);
+  const [missionHearts, setMissionHearts] = useState<number>(3);
+  const [missionStarsEarned, setMissionStarsEarned] = useState<number>(0);
+  const [missionStatus, setMissionStatus] = useState<'playing' | 'won' | 'lost'>(
+    'playing'
+  );
+
   const [inputSyncToken, setInputSyncToken] = useState<number>(0);
   const [inputError, setInputError] = useState<string>('');
   const [testedNumber, setTestedNumber] = useState<number>(17);
@@ -621,6 +664,11 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
   const [alarmPulse, setAlarmPulse] = useState<boolean>(false);
   const [speakingSecret, setSpeakingSecret] = useState<boolean>(false);
   const [correctStreak, setCorrectStreak] = useState<number>(0);
+  const [floatingReward, setFloatingReward] = useState<{
+    id: number;
+    text: string;
+  } | null>(null);
+  const [confettiActive, setConfettiActive] = useState<boolean>(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
   const [demoCaption, setDemoCaption] = useState<string>('');
@@ -634,12 +682,44 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
 
   const advanceTimerRef = useRef<number | null>(null);
   const specialAutoTimerRef = useRef<number | null>(null);
+  const floatRewardTimerRef = useRef<number | null>(null);
   const demoSessionRef = useRef<number>(0);
   const hasAutoStartedDemoRef = useRef<boolean>(false);
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
   const voiceClipsRef = useRef<VoiceClipsMap>(voiceClips);
   voiceClipsRef.current = voiceClips;
   const displayName = studentName?.trim() || 'البطل';
+  const heroAvatar = getHeroAvatarById(kidRewards?.avatarId ?? 'lion');
+
+  const triggerFloatingReward = useCallback((text: string) => {
+    if (floatRewardTimerRef.current !== null) {
+      window.clearTimeout(floatRewardTimerRef.current);
+    }
+    setFloatingReward({ id: Date.now(), text });
+    floatRewardTimerRef.current = window.setTimeout(() => {
+      setFloatingReward(null);
+      floatRewardTimerRef.current = null;
+    }, 950);
+  }, []);
+
+  const awardKidStars = useCallback(
+    (
+      starsDelta: number,
+      opts?: { nextCombo?: number; foundPrime?: boolean; wonMission?: boolean }
+    ) => {
+      onUpdateKidRewards?.((prev) => ({
+        ...prev,
+        stars: prev.stars + starsDelta,
+        bestCombo:
+          typeof opts?.nextCombo === 'number'
+            ? Math.max(prev.bestCombo, opts.nextCombo)
+            : prev.bestCombo,
+        primesFound: opts?.foundPrime ? prev.primesFound + 1 : prev.primesFound,
+        missionsWon: opts?.wonMission ? prev.missionsWon + 1 : prev.missionsWon,
+      }));
+    },
+    [onUpdateKidRewards]
+  );
 
   const plan = useMemo(() => buildSimulationPlan(testedNumber), [testedNumber]);
 
@@ -792,6 +872,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
       if (num === 2) {
         setFinalVerdictSolved(true);
         setStageIndex(4);
+        setConfettiActive(true);
         soundEngine.playDetectorPrime();
         if (shouldSpeak) {
           soundEngine.playTeacherVoiceOrSpeak(
@@ -818,6 +899,28 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
     },
     [cancelDemoMode, voiceClips]
   );
+
+  const startAdventureMission = useCallback(() => {
+    const newMission = buildAdventureMission();
+    setPlayMode('adventure');
+    setMobileKeypadOpen(false);
+    setMissionNumbers(newMission);
+    setMissionRoundIndex(0);
+    setMissionHearts(3);
+    setMissionStarsEarned(0);
+    setMissionStatus('playing');
+    setCorrectStreak(0);
+    soundEngine.playGateUnlock();
+    startNumberGame(newMission[0], true);
+  }, [startNumberGame]);
+
+  const advanceAdventureRound = useCallback(() => {
+    const nextIdx = missionRoundIndex + 1;
+    if (nextIdx >= missionNumbers.length) return;
+    setMissionRoundIndex(nextIdx);
+    soundEngine.playGateUnlock();
+    startNumberGame(missionNumbers[nextIdx], true);
+  }, [missionNumbers, missionRoundIndex, startNumberGame]);
 
   const startGuidedDemo = useCallback(
     (avoidNum?: number) => {
@@ -1029,8 +1132,21 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
 
     if (isCorrect) {
       setAlarmPulse(false);
-      setCorrectStreak((s) => s + 1);
-      soundEngine.playCorrect();
+      const nextStreak = correctStreak + 1;
+      setCorrectStreak(nextStreak);
+      const stepStars = nextStreak >= 3 ? 10 : 5;
+      awardKidStars(stepStars, { nextCombo: nextStreak });
+      if (playMode === 'adventure') {
+        setMissionStarsEarned((s) => s + stepStars);
+      }
+      triggerFloatingReward(
+        nextStreak >= 3 ? `+${stepStars} ⭐ 🔥×${nextStreak}` : `+${stepStars} ⭐`
+      );
+      if (nextStreak >= 3 && nextStreak % 3 === 0) {
+        soundEngine.playComboUp();
+      } else {
+        soundEngine.playCorrect();
+      }
 
       const willFinishNow =
         currentGate.outcome === 'catch' ||
@@ -1068,6 +1184,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
               setFinalVerdictChoice(null);
               setFinalVerdictHint(null);
               setStageIndex(4);
+              soundEngine.playGateUnlock();
               const askFinalSpeech =
                 plan.caughtAtGateIndex !== null
                   ? `الآن قرارك الأخير يا ${displayName}! لقد أمسك به الحارس ${plan.gates[plan.caughtAtGateIndex].gate}. بناءً على ذلك، هل العدد ${plan.num} عدد أولي أم غير أولي؟`
@@ -1076,6 +1193,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
             } else {
               const nextIdx = stageIndex + 1;
               setStageIndex(nextIdx);
+              soundEngine.playGateUnlock();
               if (plan.gates[nextIdx]) {
                 speakGateQuestion(plan.gates[nextIdx]);
               }
@@ -1084,10 +1202,21 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
         }
       );
     } else {
-      // WRONG CHOICE -> Instant alarm + exact short hint
+      // WRONG CHOICE -> Instant alarm + exact short hint (+ lose 1 heart in Adventure Mode)
       soundEngine.playAlarmWarning();
       setAlarmPulse(true);
+      setCorrectStreak(0);
       window.setTimeout(() => setAlarmPulse(false), 850);
+
+      if (playMode === 'adventure') {
+        setMissionHearts((prev) => {
+          const next = Math.max(0, prev - 1);
+          if (next === 0) {
+            setMissionStatus('lost');
+          }
+          return next;
+        });
+      }
 
       setStageFeedback({
         type: 'alarm',
@@ -1113,15 +1242,53 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
     if (isCorrect) {
       setFinalVerdictHint(null);
       setFinalVerdictSolved(true);
-      setCorrectStreak((s) => s + 1);
-      if (plan.isPrime) {
+      const nextStreak = correctStreak + 1;
+      setCorrectStreak(nextStreak);
+
+      const roundBonus = plan.isPrime ? 25 : 15;
+      const isLastAdventureRound =
+        playMode === 'adventure' &&
+        missionRoundIndex === missionNumbers.length - 1;
+      const missionBonus = isLastAdventureRound ? 40 : 0;
+      const totalEarned = roundBonus + missionBonus;
+
+      awardKidStars(totalEarned, {
+        nextCombo: nextStreak,
+        foundPrime: plan.isPrime,
+        wonMission: isLastAdventureRound,
+      });
+
+      if (playMode === 'adventure') {
+        setMissionStarsEarned((s) => s + totalEarned);
+      }
+
+      if (isLastAdventureRound) {
+        setMissionStatus('won');
+        setConfettiActive(true);
+        triggerFloatingReward(`🏆 مهمة مكتملة! +${totalEarned} ⭐`);
+        soundEngine.playMissionWin();
+      } else if (plan.isPrime) {
+        setConfettiActive(true);
+        triggerFloatingReward(`👑 عدد أولي! +${roundBonus} ⭐`);
         soundEngine.playDetectorPrime();
       } else {
-        soundEngine.playDetectorCaught();
+        triggerFloatingReward(`✓ أحسنت! +${roundBonus} ⭐`);
+        soundEngine.playStarCollect();
       }
+
       speakVerdict(plan);
     } else {
       soundEngine.playAlarmWarning();
+      setCorrectStreak(0);
+      if (playMode === 'adventure') {
+        setMissionHearts((prev) => {
+          const next = Math.max(0, prev - 1);
+          if (next === 0) {
+            setMissionStatus('lost');
+          }
+          return next;
+        });
+      }
       const hintText = plan.isPrime
         ? `هرب (${plan.num}) من كل الحراس ← اختر «نعم — أولي»!`
         : plan.caughtAtGateIndex !== null
@@ -1154,48 +1321,101 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
       ? plan.gates[stageIndex]
       : null;
 
+  const questDigits = useMemo(
+    () => numberToPlaceDigits(testedNumber),
+    [testedNumber]
+  );
+
   return (
     <section
       ref={stageContainerRef}
-      className="flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+      className="book-page relative flex flex-1 min-h-0 flex-col overflow-hidden rounded-xl pr-3 sm:pr-6"
     >
+      <RosesConfettiOverlay
+        active={confettiActive}
+        durationMs={2600}
+        onComplete={() => setConfettiActive(false)}
+      />
       {/* ==================== ADAPTIVE SINGLE-WINDOW GAME CONTROL BAR ==================== */}
-      <div className="shrink-0 border-b border-slate-100 bg-gradient-to-l from-sky-50/75 via-white to-amber-50/45 px-2 py-1 sm:px-3.5 sm:py-1.5">
-        {/* Ultra-Slim Single-Row Header (All Screens) */}
+      <div className="shrink-0 border-b border-stone-300/80 bg-[#F7F1E3]/85 px-2 py-1 sm:px-3.5 sm:py-1.5">
+        {/* Ultra-Slim Single-Row Header: Mode Switcher + Rewards + Controls */}
         <div className="mb-1 flex items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <h2 className="truncate text-xs font-black text-slate-900 sm:text-sm">
-              قلعة الأعداد الأولية
-            </h2>
-            {correctStreak > 0 && (
-              <span className="inline-flex h-5 items-center rounded-md border border-emerald-200 bg-emerald-50 px-1.5 text-[10px] font-extrabold text-emerald-900 tabular-nums shrink-0">
-                ✓ {correctStreak}
+          <div className="flex items-center gap-1 min-w-0">
+            {/* Play Mode Switcher: Explore vs Adventure Mission */}
+            <div className="flex items-center rounded-xl border border-slate-200 bg-slate-100/90 p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (playMode !== 'explore') {
+                    soundEngine.playClick();
+                    setPlayMode('explore');
+                  }
+                }}
+                className={`inline-flex h-6 items-center gap-1 rounded-lg px-2 text-[11px] font-black transition whitespace-nowrap ${
+                  playMode === 'explore'
+                    ? 'bg-sky-700 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Sparkles className="h-3 w-3 shrink-0" />
+                <span>اكتشف</span>
+              </button>
+              <button
+                type="button"
+                onClick={startAdventureMission}
+                className={`inline-flex h-6 items-center gap-1 rounded-lg px-2 text-[11px] font-black transition whitespace-nowrap ${
+                  playMode === 'adventure'
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Zap className="h-3 w-3 fill-current shrink-0" />
+                <span>مغامرة</span>
+              </button>
+            </div>
+
+            {/* Live Hero Stars & Combo Streak */}
+            <span className="inline-flex h-6 items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-1.5 text-[11px] font-black text-amber-950 tabular-nums shrink-0">
+              <span>{heroAvatar.emoji}</span>
+              <Star className="h-3 w-3 fill-amber-500 text-amber-600" />
+              <span>{kidRewards?.stars ?? 0}</span>
+            </span>
+
+            {correctStreak >= 2 && (
+              <span className="kid-pop inline-flex h-6 items-center gap-0.5 rounded-lg border border-orange-300 bg-orange-50 px-1.5 text-[11px] font-black text-orange-800 tabular-nums shrink-0">
+                <Flame className="h-3 w-3 fill-orange-500 text-orange-600" />
+                <span>×{correctStreak}</span>
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileKeypadOpen((o) => !o);
-                soundEngine.playClick();
-              }}
-              aria-expanded={mobileKeypadOpen}
-              className="inline-flex h-7 items-center gap-0.5 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-extrabold text-slate-700 active:scale-95 whitespace-nowrap"
-            >
-              <span>أمثلة</span>
-              {mobileKeypadOpen ? (
-                <ChevronUp className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
+            {playMode === 'explore' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileKeypadOpen((o) => !o);
+                  soundEngine.playClick();
+                }}
+                aria-expanded={mobileKeypadOpen}
+                className="inline-flex h-7 items-center gap-0.5 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-extrabold text-slate-700 active:scale-95 whitespace-nowrap"
+              >
+                <span>أمثلة</span>
+                {mobileKeypadOpen ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => {
                 setMobileKeypadOpen(false);
+                if (playMode === 'adventure') {
+                  setPlayMode('explore');
+                }
                 startGuidedDemo(testedNumber);
               }}
               className="inline-flex h-7 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2 text-[11px] font-extrabold text-emerald-900 active:scale-95 whitespace-nowrap"
@@ -1228,72 +1448,171 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
           </div>
         </div>
 
-        {/* Always-Visible Large Place-Value 4-Box Number Entry */}
-        <div>
-          <PlaceValueNumberInput
-            compact
-            value={testedNumber}
-            syncToken={inputSyncToken}
-            onChangeNumber={(nextNumber) => {
-              if (inputError) setInputError('');
-              if (specialAutoTimerRef.current !== null) {
-                window.clearTimeout(specialAutoTimerRef.current);
-                specialAutoTimerRef.current = null;
-              }
-              if (nextNumber === 1 || nextNumber === 2) {
-                specialAutoTimerRef.current = window.setTimeout(() => {
+        {/* EXPLORE MODE: Always-Visible Giant 4-Box Place-Value Number Entry */}
+        {playMode === 'explore' ? (
+          <div>
+            <PlaceValueNumberInput
+              compact
+              value={testedNumber}
+              syncToken={inputSyncToken}
+              onChangeNumber={(nextNumber) => {
+                if (inputError) setInputError('');
+                if (specialAutoTimerRef.current !== null) {
+                  window.clearTimeout(specialAutoTimerRef.current);
                   specialAutoTimerRef.current = null;
-                  startNumberGame(nextNumber, true);
-                }, 900);
-              }
-            }}
-            onSubmitNumber={handlePlaceValueSubmit}
-            highlightOnes={activeGate?.gate === 2 || activeGate?.gate === 5}
-            highlightAllDigits={activeGate?.gate === 3}
-            submitLabel="معرفة العدد الأولي"
-            submitIcon={<Play className="h-4 w-4 fill-current" />}
-            errorText={inputError}
-            extraAction={
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileKeypadOpen(false);
-                  pickRandomNumber();
-                }}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-extrabold text-emerald-900 transition hover:bg-emerald-100 sm:min-h-[52px] sm:rounded-2xl sm:px-3 whitespace-nowrap shrink-0"
-              >
-                <Sparkles className="h-4 w-4 text-emerald-700" />
-                <span>عشوائي</span>
-              </button>
-            }
-          />
-
-          {/* Quick-Try Single-Line Strip (Toggleable via "أمثلة" to preserve zero-scroll height!) */}
-          {mobileKeypadOpen && (
-            <div className="no-scrollbar mt-1 flex items-center gap-1 overflow-x-auto pb-0.5">
-              <span className="text-[11px] font-bold text-slate-500 shrink-0">
-                جرّب:
-              </span>
-              {QUICK_TEST_NUMBERS.map((item) => (
+                }
+                if (nextNumber === 1 || nextNumber === 2) {
+                  specialAutoTimerRef.current = window.setTimeout(() => {
+                    specialAutoTimerRef.current = null;
+                    startNumberGame(nextNumber, true);
+                  }, 900);
+                }
+              }}
+              onSubmitNumber={handlePlaceValueSubmit}
+              highlightOnes={activeGate?.gate === 2 || activeGate?.gate === 5}
+              highlightAllDigits={activeGate?.gate === 3}
+              submitLabel="معرفة العدد الأولي"
+              submitIcon={<Play className="h-4 w-4 fill-current" />}
+              errorText={inputError}
+              extraAction={
                 <button
-                  key={item.value}
                   type="button"
                   onClick={() => {
                     setMobileKeypadOpen(false);
-                    startNumberGame(item.value, true);
+                    pickRandomNumber();
                   }}
-                  className={`h-7 rounded-lg border px-2.5 text-xs font-extrabold transition tabular-nums shrink-0 ${
-                    testedNumber === item.value
-                      ? 'border-sky-600 bg-sky-700 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50'
+                  className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-extrabold text-emerald-900 transition hover:bg-emerald-100 active:scale-95 sm:min-h-[52px] sm:rounded-2xl sm:px-3 whitespace-nowrap shrink-0"
+                >
+                  <Dices className="h-4 w-4 text-emerald-700" />
+                  <span>حظك!</span>
+                </button>
+              }
+            />
+
+            {/* Quick-Try Single-Line Strip (Toggleable via "أمثلة" to preserve zero-scroll height!) */}
+            {mobileKeypadOpen && (
+              <div className="no-scrollbar mt-1 flex items-center gap-1 overflow-x-auto pb-0.5">
+                <span className="text-[11px] font-bold text-slate-500 shrink-0">
+                  جرّب:
+                </span>
+                {QUICK_TEST_NUMBERS.map((item) => (
+                  <button
+                    key={item.value}
+                    type="button"
+                    onClick={() => {
+                      setMobileKeypadOpen(false);
+                      startNumberGame(item.value, true);
+                    }}
+                    className={`h-7 rounded-lg border px-2.5 text-xs font-extrabold transition tabular-nums shrink-0 ${
+                      testedNumber === item.value
+                        ? 'border-sky-600 bg-sky-700 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300 hover:bg-sky-50'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          /* ADVENTURE MISSION MODE: Compact Place-Value Challenge HUD (Zero Scroll Height!) */
+          <div className="flex flex-col gap-1 lg:flex-row lg:items-center lg:justify-between lg:gap-2">
+            {/* Read-only Giant Place-Value Boxes showing Mission Number */}
+            <div className="grid flex-1 grid-cols-4 gap-1 sm:gap-1.5">
+              {[
+                {
+                  key: 'ones',
+                  label: 'خانة الآحاد',
+                  val: questDigits.ones || '0',
+                  header: 'bg-sky-700 text-white',
+                  focus: activeGate?.gate === 2 || activeGate?.gate === 5,
+                },
+                {
+                  key: 'tens',
+                  label: 'خانة العشرات',
+                  val: questDigits.tens || '—',
+                  header: 'bg-amber-600 text-white',
+                  focus: activeGate?.gate === 3 && questDigits.tens !== '',
+                },
+                {
+                  key: 'hundreds',
+                  label: 'خانة المئات',
+                  val: questDigits.hundreds || '—',
+                  header: 'bg-emerald-700 text-white',
+                  focus: activeGate?.gate === 3 && questDigits.hundreds !== '',
+                },
+                {
+                  key: 'thousands',
+                  label: 'خانة الآلاف',
+                  val: questDigits.thousands || '—',
+                  header: 'bg-rose-700 text-white',
+                  focus: activeGate?.gate === 3 && questDigits.thousands !== '',
+                },
+              ].map((col) => (
+                <div
+                  key={col.key}
+                  className={`flex flex-col overflow-hidden rounded-xl border-2 bg-white transition ${
+                    col.focus
+                      ? 'border-sky-600 ring-2 ring-sky-400/40'
+                      : 'border-slate-200'
                   }`}
                 >
-                  {item.label}
-                </button>
+                  <div className={`px-1 py-0.5 text-center ${col.header}`}>
+                    <span className="text-[10px] font-extrabold whitespace-nowrap sm:text-xs">
+                      {col.label}
+                    </span>
+                  </div>
+                  <div className="flex h-10 items-center justify-center bg-slate-50/50 text-2xl font-black text-slate-900 tabular-nums sm:h-12 sm:text-3xl">
+                    {col.val}
+                  </div>
+                </div>
               ))}
             </div>
-          )}
-        </div>
+
+            {/* Quest Round + Hearts + Restart */}
+            <div className="flex items-center justify-between gap-1.5 rounded-xl border-2 border-amber-300 bg-amber-50/85 px-2.5 py-1.5 shrink-0 sm:px-3">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2 py-0.5 text-xs font-black text-white tabular-nums">
+                  <Zap className="h-3.5 w-3.5 fill-current" />
+                  <span>
+                    جولة {missionRoundIndex + 1}/{missionNumbers.length}
+                  </span>
+                </span>
+                <div
+                  className="flex items-center gap-0.5"
+                  aria-label={`القلوب المتبقية: ${missionHearts}`}
+                >
+                  {[0, 1, 2].map((idx) => (
+                    <Heart
+                      key={idx}
+                      className={`h-4 w-4 sm:h-5 sm:w-5 transition-transform ${
+                        idx < missionHearts
+                          ? 'fill-rose-500 text-rose-600 scale-100'
+                          : 'fill-slate-200 text-slate-300 scale-90'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-base font-black text-slate-900 tabular-nums sm:text-xl">
+                  ({testedNumber})
+                </span>
+                <button
+                  type="button"
+                  onClick={startAdventureMission}
+                  title="مهمة جديدة"
+                  aria-label="مهمة جديدة"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300 bg-white text-amber-900 transition hover:bg-amber-100 active:scale-95"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Slim 1-Line Guided Demo Strip (when Demo Mode active) */}
         {isDemoMode && (
@@ -1328,7 +1647,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
       </div>
 
       {/* ==================== SLIM HORIZONTAL GAME STAGE PROGRESS BAR (2 -> 3 -> 5 -> 7 -> القصر) ==================== */}
-      <div className="shrink-0 border-b border-slate-100 bg-slate-50/90 px-2 py-1 sm:px-3.5">
+      <div className="shrink-0 border-b border-stone-300/80 bg-[#FAF6EB] px-2 py-1 sm:px-3.5">
         <div className="flex items-center justify-between gap-0.5 sm:gap-1.5">
           {plan.gates.map((g, idx) => {
             const isPast = stageIndex > idx && !plan.specialNeither;
@@ -1393,21 +1712,65 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
       </div>
 
       {/* ==================== STRICT ZERO-SCROLL ACTIVE STAGE VIEWPORT ==================== */}
-      <div className="flex flex-1 min-h-0 flex-col overflow-hidden p-1.5 sm:p-2.5">
-        {/* ACTIVE GUARD GATE STAGE (1 of 4) */}
-        {activeGate && (
+      <div className="book-math-grid relative flex flex-1 min-h-0 flex-col overflow-hidden p-1.5 sm:p-2.5">
+        {/* Floating Star / Combo Burst Popup */}
+        {floatingReward && (
           <div
-            key={`${testedNumber}-${activeGate.gate}`}
-            className={`flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border-2 transition-all duration-200 ${
-              stageFeedback?.type === 'alarm'
-                ? `border-rose-500 bg-rose-50/60 ring-4 ring-rose-500/20 ${
-                    alarmPulse ? 'scale-[1.005]' : ''
-                  }`
-                : stageFeedback?.type === 'correct'
-                  ? 'border-emerald-500 bg-emerald-50/50 ring-4 ring-emerald-500/20'
-                  : `${GATE_STYLES[activeGate.gate].border} bg-white`
-            }`}
+            key={floatingReward.id}
+            className="kid-float-score pointer-events-none absolute top-4 left-1/2 z-40 -translate-x-1/2 rounded-2xl border-2 border-amber-300 bg-amber-100/95 px-4 py-1.5 text-sm font-black text-amber-950 shadow-lg whitespace-nowrap sm:text-base"
           >
+            {floatingReward.text}
+          </div>
+        )}
+
+        {/* ADVENTURE MODE LOST HEARTS RETRY OVERLAY */}
+        {playMode === 'adventure' && missionStatus === 'lost' ? (
+          <div className="kid-pop flex flex-1 min-h-0 flex-col items-center justify-center gap-4 rounded-2xl border-2 border-rose-300 bg-rose-50/90 p-5 text-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-100 text-4xl shadow-xs">
+              💔
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-xl font-black text-rose-950 sm:text-2xl">
+                انتهت القلوب يا {displayName}!
+              </h3>
+              <p className="text-sm font-bold text-rose-800">
+                جمعت ⭐ {missionStarsEarned} نجمة في هذه المغامرة — حاول مرة أخرى!
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={startAdventureMission}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-amber-600 px-6 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-amber-700 active:scale-95"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>مغامرة جديدة ⚡</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPlayMode('explore')}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl border-2 border-slate-300 bg-white px-5 py-2.5 text-sm font-extrabold text-slate-800 transition hover:bg-slate-50 active:scale-95"
+              >
+                <span>استكشف بنفسك</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* ACTIVE GUARD GATE STAGE (1 of 4) */}
+            {activeGate && (
+              <div
+                key={`${testedNumber}-${activeGate.gate}`}
+                className={`kid-gate-enter flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border-2 transition-all duration-200 ${
+                  stageFeedback?.type === 'alarm'
+                    ? `border-rose-500 bg-rose-50/60 ring-4 ring-rose-500/20 ${
+                        alarmPulse ? 'kid-wiggle' : ''
+                      }`
+                    : stageFeedback?.type === 'correct'
+                      ? 'border-emerald-500 bg-emerald-50/50 ring-4 ring-emerald-500/20'
+                      : `${GATE_STYLES[activeGate.gate].border} bg-white`
+                }`}
+              >
             <div className="flex flex-1 min-h-0 flex-col sm:grid sm:grid-cols-12 sm:items-stretch">
               {/* Large Illustrated Gate Picture Side (Prominent on Mobile + 50% width on Tablet/Desktop) */}
               <div className="relative h-[21dvh] min-h-[126px] max-h-[185px] shrink-0 overflow-hidden bg-slate-100 sm:col-span-6 sm:h-full sm:min-h-0 sm:max-h-none">
@@ -1654,7 +2017,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
         {/* ==================== FINAL PALACE STAGE: ZERO-SCROLL INTERACTIVE DECISION -> VERDICT ==================== */}
         {stageIndex === 4 && (
           <div
-            className={`flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border-2 shadow-sm ${
+            className={`kid-pop flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border-2 shadow-sm ${
               !finalVerdictSolved
                 ? 'border-sky-400 bg-sky-50/75 text-slate-900'
                 : plan.isPrime
@@ -1687,7 +2050,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                 )}
                 {finalVerdictSolved && plan.isPrime && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-emerald-900/50 text-white">
-                    <Crown className="h-9 w-9 text-amber-300 sm:h-11 sm:w-11" />
+                    <Crown className="kid-bounce-soft h-9 w-9 text-amber-300 sm:h-11 sm:w-11" />
                     <span className="mt-1 text-sm font-black sm:text-lg">
                       ✓ أولي — دخل القصر!
                     </span>
@@ -1753,7 +2116,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                       <button
                         type="button"
                         onClick={() => handleFinalVerdictChoice('prime')}
-                        className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-3 py-2 text-center transition active:scale-[0.98] sm:min-h-[76px] ${
+                        className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-3 py-2 text-center transition active:scale-[0.96] sm:min-h-[76px] ${
                           finalVerdictChoice === 'prime' && !plan.isPrime
                             ? 'border-rose-500 bg-rose-100 text-rose-950'
                             : 'border-emerald-500 bg-emerald-50 text-emerald-950 hover:bg-emerald-100'
@@ -1768,7 +2131,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                       <button
                         type="button"
                         onClick={() => handleFinalVerdictChoice('composite')}
-                        className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-3 py-2 text-center transition active:scale-[0.98] sm:min-h-[76px] ${
+                        className={`flex min-h-[58px] flex-col items-center justify-center gap-0.5 rounded-2xl border-2 px-3 py-2 text-center transition active:scale-[0.96] sm:min-h-[76px] ${
                           finalVerdictChoice === 'composite' && plan.isPrime
                             ? 'border-rose-500 bg-rose-100 text-rose-950'
                             : 'border-rose-400 bg-rose-50/80 text-rose-950 hover:bg-rose-100'
@@ -1784,7 +2147,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                     {finalVerdictHint && (
                       <div
                         role="alert"
-                        className="flex items-center gap-1.5 rounded-xl border-2 border-rose-400 bg-rose-100 px-2.5 py-1.5 text-xs font-black text-rose-950"
+                        className="kid-wiggle flex items-center gap-1.5 rounded-xl border-2 border-rose-400 bg-rose-100 px-2.5 py-1.5 text-xs font-black text-rose-950"
                       >
                         <BellRing className="h-4 w-4 shrink-0 text-rose-700" />
                         <span className="truncate">{finalVerdictHint}</span>
@@ -1793,6 +2156,20 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                   </div>
                 ) : (
                   <div className="flex flex-col gap-2 sm:gap-3">
+                    {playMode === 'adventure' && missionStatus === 'won' && (
+                      <div className="kid-pop flex items-center justify-between gap-2 rounded-xl border-2 border-amber-400 bg-amber-100/90 px-3 py-1.5 text-amber-950">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Trophy className="h-5 w-5 shrink-0 text-amber-700" />
+                          <span className="truncate text-xs font-black sm:text-sm">
+                            مبارك يا {displayName}! أكملت المهمة (+40 ⭐)
+                          </span>
+                        </div>
+                        <span className="text-xs font-black tabular-nums shrink-0">
+                          ⭐ {missionStarsEarned}
+                        </span>
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-2.5">
                       <div className="relative shrink-0">
                         <img
@@ -1836,18 +2213,43 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                     )}
 
                     <div className="flex items-center gap-1.5 sm:gap-2">
-                      <button
-                        type="button"
-                        onClick={pickRandomNumber}
-                        className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 sm:min-h-[46px] sm:flex-initial sm:px-4 sm:text-sm whitespace-nowrap"
-                      >
-                        <Sparkles className="h-4 w-4" />
-                        <span>رقم جديد</span>
-                      </button>
+                      {playMode === 'adventure' ? (
+                        missionStatus === 'won' ? (
+                          <button
+                            type="button"
+                            onClick={startAdventureMission}
+                            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3 text-xs font-black text-white shadow-xs transition hover:bg-amber-700 active:scale-95 sm:min-h-[46px] sm:flex-initial sm:px-4 sm:text-sm whitespace-nowrap"
+                          >
+                            <Zap className="h-4 w-4 fill-current" />
+                            <span>مهمة جديدة</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={advanceAdventureRound}
+                            className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-black text-white shadow-xs transition hover:bg-emerald-700 active:scale-95 sm:min-h-[46px] sm:flex-initial sm:px-4 sm:text-sm whitespace-nowrap"
+                          >
+                            <span>
+                              الجولة التالية ({missionRoundIndex + 2}/
+                              {missionNumbers.length})
+                            </span>
+                            <ArrowLeft className="h-4 w-4" />
+                          </button>
+                        )
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={pickRandomNumber}
+                          className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-extrabold text-white shadow-xs transition hover:bg-emerald-700 active:scale-95 sm:min-h-[46px] sm:flex-initial sm:px-4 sm:text-sm whitespace-nowrap"
+                        >
+                          <Dices className="h-4 w-4" />
+                          <span>رقم جديد</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => startNumberGame(testedNumber, true)}
-                        className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-50 sm:min-h-[46px] whitespace-nowrap"
+                        className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-50 active:scale-95 sm:min-h-[46px] whitespace-nowrap"
                       >
                         <RotateCcw className="h-4 w-4" />
                         <span>إعادة</span>
@@ -1855,7 +2257,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                       <button
                         type="button"
                         onClick={() => speakVerdict(plan)}
-                        className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-50 sm:min-h-[46px] whitespace-nowrap"
+                        className="inline-flex min-h-[42px] items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold text-slate-800 transition hover:bg-slate-50 active:scale-95 sm:min-h-[46px] whitespace-nowrap"
                       >
                         <Volume2 className="h-4 w-4 text-sky-700" />
                         <span>اسمع</span>
@@ -1866,6 +2268,8 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
               </div>
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
     </section>

@@ -20,11 +20,9 @@ import {
   encodeExamScoresCode,
   getPersistentStudentId,
   syncStudentReport,
-  type CloudLessonRecord,
   type LeaderboardMedalTier,
   type LeaderboardRecord,
 } from '../firebase';
-import { BUILT_IN_LESSONS } from '../data/curriculum';
 import { PRIME_QUIZ_LEVELS } from '../data/primeQuizzes';
 import {
   computeStudentAnalytics,
@@ -34,7 +32,6 @@ import { soundEngine } from '../utils/soundEngine';
 
 interface StudentDashboardProps {
   progress: StudentProgressState;
-  cloudLessons: CloudLessonRecord[];
   leaderboard: LeaderboardRecord[];
   onUpdateStudentName: (name: string) => void;
   onOpenPrimeFortress: () => void;
@@ -63,7 +60,6 @@ const TIER_BAR_COLORS: Record<string, string> = {
 
 export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   progress,
-  cloudLessons,
   leaderboard,
   onUpdateStudentName,
   onOpenPrimeFortress,
@@ -87,8 +83,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     [progress]
   );
 
-  const totalAvailableLessons = BUILT_IN_LESSONS.length + cloudLessons.length;
-  const studentDisplayName = progress.studentName.trim() || 'طالب الأكاديمية';
+  const studentDisplayName = progress.studentName.trim() || 'بطل الأعداد الأولية';
 
   const visibleLevels = useMemo(() => {
     if (chartFilter === 'all') return PRIME_QUIZ_LEVELS;
@@ -193,14 +188,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     const lines = [
       greeting,
       '',
-      '📚 *تعلم الرياضيات*',
+      '🏰 *تعلم الاعداد الاولية*',
       `👨‍🏫 إشراف الأستاذ: ${TEACHER_DISPLAY_NAME}`,
       '━━━━━━━━━━━━━━━',
       `👤 *اسم الطالب:* ${studentDisplayName}`,
       `📅 *التاريخ:* ${todayStr}`,
       `🏅 *الوسام الحالي:* ${medal.emoji} ${medal.label}`,
       '━━━━━━━━━━━━━━━',
-      `✅ *الدروس المكتملة:* ${analytics.completedLessonsCount} من ${totalAvailableLessons}`,
       `📝 *الاختبارات المجتازة:* ${analytics.passedExams} من 20 اختباراً`,
       `⭐ *متوسط الدرجات:* ${analytics.averagePercent}% (${analytics.averageOutOf5}/5)`,
       `🏆 *مجموع النقاط:* ${analytics.totalScore} من 100`,
@@ -212,14 +206,13 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       '🔗 *رابط سجل الطالب للدخول والتأكد من المستوى مباشرة:*',
       studentReportUrl,
       '━━━━━━━━━━━━━━━',
-      '🌟 استمروا في تشجيعي على التدريب اليومي في قلعة الأعداد الأولية!',
+      '🌟 استمروا في تشجيعي على التدريب اليومي في لعبة تعلم الاعداد الاولية!',
     ];
     return lines.join('\n');
   }, [
     parentRecipient,
     studentDisplayName,
     analytics,
-    totalAvailableLessons,
     myRank,
     studentReportUrl,
   ]);
@@ -292,18 +285,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
       </div>
 
       {/* Student Dashboard Hero Summary */}
-      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+      <section className="book-page rounded-xl pr-5 pl-5 py-6 sm:pr-9 sm:pl-8 sm:py-8">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <p className="text-xs font-semibold text-sky-700">
+            <p className="text-xs font-semibold text-sky-800">
               لوحة تحكم الطالب المتقدمة · تحليل الأداء ومسار التعلم
             </p>
-            <h1 className="mt-1 text-2xl font-extrabold text-slate-900 sm:text-3xl">
+            <h1 className="book-heading mt-1 text-2xl font-bold text-slate-900 sm:text-4xl">
               مرحباً بك يا {studentDisplayName}
             </h1>
-            <p className="mt-1.5 text-sm text-slate-600">
-              تابع إحصائيات دروسك المكتملة، متوسط درجاتك، مخطط تقدمك التفاعلي،
-              ومركزك بين أبطال تعلم الرياضيات.
+            <p className="mt-1.5 text-sm text-stone-700">
+              تابع إحصائيات اختباراتك، متوسط درجاتك، مخطط تقدمك التفاعلي،
+              ومركزك بين أبطال تعلم الاعداد الاولية.
             </p>
           </div>
 
@@ -332,18 +325,15 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-500">
-                الدروس المكتملة
+                نسبة الإنجاز العام
               </span>
               <BookCheck className="h-5 w-5 text-emerald-600" />
             </div>
             <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">
-              {analytics.completedLessonsCount}{' '}
-              <span className="text-sm font-semibold text-slate-500">
-                / {totalAvailableLessons}
-              </span>
+              {analytics.overallPercent}%
             </p>
             <p className="mt-1 text-xs text-slate-600">
-              تزداد تلقائياً عند إنهاء الدروس والاختبارات
+              التقدم نحو التاج الملكي للأعداد الأولية
             </p>
           </div>
 
@@ -816,7 +806,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             <div className="flex items-center gap-2">
               <Crown className="h-5 w-5 text-amber-500" />
               <h2 className="text-xl font-extrabold text-slate-900 sm:text-2xl">
-                لوحة المتصدرين — أبطال تعلم الرياضيات
+                لوحة المتصدرين — أبطال تعلم الاعداد الاولية
               </h2>
             </div>
             <p className="mt-1 text-sm text-slate-600">

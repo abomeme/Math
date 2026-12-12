@@ -8,12 +8,13 @@ import {
   Shield,
   Sparkles,
   Trophy,
-  User,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import {
   computeOverallPercent,
+  getHeroAvatarById,
+  type KidRewardProfile,
   type StudentProgressState,
 } from '../utils/studentStorage';
 import type { VoiceClipsMap } from '../firebase';
@@ -24,11 +25,13 @@ import { PrimeQuizArena } from './PrimeQuizArena';
 
 interface PrimeFortressLessonProps {
   progress: StudentProgressState;
+  kidRewards: KidRewardProfile;
+  onUpdateKidRewards: (updater: (prev: KidRewardProfile) => KidRewardProfile) => void;
   voiceClips: VoiceClipsMap;
   onOpenVoiceStudio: () => void;
   onUpdateStudentName: (name: string) => void;
   onRecordExamResult: (level: number, score: number) => void;
-  onBack: () => void;
+  onBack?: () => void;
 }
 
 type LessonTab = 'story' | 'secrets' | 'detector' | 'quizzes';
@@ -90,6 +93,8 @@ const GUARDS_REFERENCE = [
 
 export const PrimeFortressLesson: React.FC<PrimeFortressLessonProps> = ({
   progress,
+  kidRewards,
+  onUpdateKidRewards,
   voiceClips,
   onOpenVoiceStudio,
   onUpdateStudentName,
@@ -103,6 +108,7 @@ export const PrimeFortressLesson: React.FC<PrimeFortressLessonProps> = ({
   const [detectorSeed, setDetectorSeed] = useState<number | null>(null);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const overallPercent = computeOverallPercent(progress.levels);
+  const heroAvatar = getHeroAvatarById(kidRewards.avatarId);
 
   const handleSaveName = (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,18 +135,20 @@ export const PrimeFortressLesson: React.FC<PrimeFortressLessonProps> = ({
 
   return (
     <div className="flex flex-1 min-h-0 flex-col gap-1 sm:gap-1.5">
-      {/* Unified Slim Single-Window Toolbar */}
-      <div className="flex shrink-0 items-center justify-between gap-1.5 rounded-2xl border border-slate-200 bg-white px-2 py-1 shadow-xs sm:gap-2 sm:px-3">
-        {/* Back + Student Name */}
+      {/* Unified Slim Single-Window Book Toolbar */}
+      <div className="book-page-flat flex shrink-0 items-center justify-between gap-1.5 rounded-xl border px-2 py-1 shadow-xs sm:gap-2 sm:px-3">
+        {/* Student Name (plus optional Back when provided) */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex h-8 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 whitespace-nowrap shrink-0"
-          >
-            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-            <span>رجوع</span>
-          </button>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex h-8 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-extrabold text-slate-700 transition hover:bg-slate-100 whitespace-nowrap shrink-0"
+            >
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              <span>رجوع</span>
+            </button>
+          )}
 
           {editingName ? (
             <form
@@ -176,8 +184,10 @@ export const PrimeFortressLesson: React.FC<PrimeFortressLessonProps> = ({
               }}
               className="inline-flex h-8 min-w-0 items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2 text-xs font-extrabold text-sky-900 transition hover:bg-sky-100 sm:gap-1.5"
             >
-              <User className="h-3.5 w-3.5 text-sky-700 shrink-0" />
-              <span className="max-w-[90px] truncate sm:max-w-[140px]">
+              <span className="text-sm leading-none shrink-0">
+                {heroAvatar.emoji}
+              </span>
+              <span className="max-w-[80px] truncate sm:max-w-[130px]">
                 {progress.studentName}
               </span>
               <Edit3 className="h-3 w-3 text-sky-600 shrink-0" />
@@ -291,37 +301,41 @@ export const PrimeFortressLesson: React.FC<PrimeFortressLessonProps> = ({
           <PalaceGatesSimulator
             externalNumber={simulatorNumber}
             studentName={progress.studentName}
+            kidRewards={kidRewards}
+            onUpdateKidRewards={onUpdateKidRewards}
             voiceClips={voiceClips}
             onOpenVoiceStudio={onOpenVoiceStudio}
           />
         </div>
       )}
 
-      {/* SCREEN 2: GUARD SECRETS — SINGLE-WINDOW KID-FRIENDLY 2x2 CARDS */}
+      {/* SCREEN 2: GUARD SECRETS — SINGLE-WINDOW TEXTBOOK PAGE 2x2 CARDS */}
       {activeTab === 'secrets' && (
-        <div className="flex flex-1 min-h-0 flex-col gap-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2.5 sm:p-4">
-          <div className="flex shrink-0 items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-slate-900 sm:text-lg">
+        <div className="book-page flex flex-1 min-h-0 flex-col gap-2 overflow-hidden rounded-xl pr-4 pl-2.5 py-2.5 sm:pr-7 sm:pl-4 sm:py-4">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-stone-300/80 pb-1.5">
+            <h3 className="book-heading text-base font-bold text-slate-900 sm:text-xl">
               أسرار الحراس الأربعة (2 · 3 · 5 · 7)
             </h3>
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setActiveTab('quizzes');
-              }}
-              className="inline-flex h-8 items-center gap-1 rounded-xl bg-sky-700 px-3 text-xs font-extrabold text-white transition hover:bg-sky-800 whitespace-nowrap shrink-0"
-            >
-              <Trophy className="h-3.5 w-3.5" />
-              <span>ابدأ الاختبار</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setActiveTab('quizzes');
+                }}
+                className="inline-flex h-8 items-center gap-1 rounded-xl bg-sky-700 px-3 text-xs font-extrabold text-white transition hover:bg-sky-800 whitespace-nowrap"
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                <span>ابدأ الاختبار</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid flex-1 min-h-0 grid-cols-2 gap-2 sm:gap-3">
             {GUARDS_REFERENCE.map((guard) => (
               <article
                 key={guard.number}
-                className={`flex min-h-0 flex-col justify-between rounded-2xl border p-2.5 sm:p-4 ${guard.colorClasses}`}
+                className={`kid-pop flex min-h-0 flex-col justify-between rounded-2xl border p-2.5 sm:p-4 ${guard.colorClasses}`}
               >
                 <div className="flex items-center gap-2">
                   <div
@@ -348,7 +362,7 @@ export const PrimeFortressLesson: React.FC<PrimeFortressLessonProps> = ({
                       key={ex.value}
                       type="button"
                       onClick={() => handleTestOnPalaceDoors(ex.value)}
-                      className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-extrabold text-slate-800 tabular-nums transition hover:border-sky-400 hover:bg-sky-50 sm:h-8 sm:px-2.5"
+                      className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-extrabold text-slate-800 tabular-nums transition hover:border-sky-400 hover:bg-sky-50 active:scale-95 sm:h-8 sm:px-2.5"
                     >
                       جرّب {ex.label}
                     </button>
@@ -392,7 +406,7 @@ export const PrimeFortressLesson: React.FC<PrimeFortressLessonProps> = ({
       <nav
         role="tablist"
         aria-label="التنقل بين أقسام اللعبة"
-        className="grid shrink-0 grid-cols-4 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-xs lg:hidden"
+        className="book-page-flat grid shrink-0 grid-cols-4 gap-1 rounded-xl border p-1 shadow-xs lg:hidden"
       >
         <button
           role="tab"

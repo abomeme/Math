@@ -10,8 +10,8 @@
 
   body {
     font-family: 'Cairo', 'Tajawal', system-ui, -apple-system, sans-serif;
-    background-color: #F8FAFC;
-    color: #0F172A;
+    background-color: #EAE3D2;
+    color: #1C1917;
     overflow-x: hidden;
     overscroll-behavior-y: none;
   }
@@ -37,6 +37,63 @@
   }
 }
 
+.book-desk-bg {
+  background-color: #EAE3D2;
+  background-image:
+    radial-gradient(circle at 50% 18%, rgba(255, 252, 245, 0.55) 0%, rgba(226, 215, 192, 0.45) 100%);
+}
+
+/* Authentic Arabic RTL printed textbook sheet with faint ruled lines, right crimson margin & left stacked paper edges */
+.book-page {
+  background-color: #FFFDF7;
+  background-image:
+    linear-gradient(to left, transparent 0, transparent 22px, rgba(225, 29, 72, 0.14) 22px, rgba(225, 29, 72, 0.14) 23.5px, transparent 23.5px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 31px, rgba(30, 64, 175, 0.055) 31px, rgba(30, 64, 175, 0.055) 32px);
+  border: 1px solid #D6CCB8;
+  border-right: 4px solid #C8B99D;
+  box-shadow:
+    0 2px 10px rgba(87, 71, 48, 0.10),
+    -4px 4px 0 #F5EFE2,
+    -5px 5px 0 rgba(120, 102, 74, 0.22);
+}
+
+@media (max-width: 639px) {
+  .book-page {
+    background-image:
+      linear-gradient(to left, transparent 0, transparent 10px, rgba(225, 29, 72, 0.12) 10px, rgba(225, 29, 72, 0.12) 11px, transparent 11px),
+      repeating-linear-gradient(to bottom, transparent 0, transparent 29px, rgba(30, 64, 175, 0.05) 29px, rgba(30, 64, 175, 0.05) 30px);
+    border-right: 3px solid #C8B99D;
+    box-shadow:
+      0 2px 8px rgba(87, 71, 48, 0.10),
+      -3px 3px 0 #F5EFE2,
+      -4px 4px 0 rgba(120, 102, 74, 0.18);
+  }
+}
+
+.book-page-flat {
+  background-color: #FFFDF7;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    rgba(30, 64, 175, 0.045) 31px,
+    rgba(30, 64, 175, 0.045) 32px
+  );
+  border-color: #D6CCB8;
+}
+
+.book-math-grid {
+  background-color: #FFFDF9;
+  background-image:
+    linear-gradient(to right, rgba(14, 116, 144, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(14, 116, 144, 0.065) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.book-heading {
+  font-family: 'Amiri', 'Cairo', serif;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -48,6 +105,94 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@keyframes kid-pop-kf {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes kid-gate-enter-kf {
+  0% {
+    opacity: 0;
+    transform: translateX(-14px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes kid-wiggle-kf {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  45% {
+    transform: translateX(6px);
+  }
+  70% {
+    transform: translateX(-4px);
+  }
+  85% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes kid-float-up-kf {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-42px) scale(1);
+  }
+}
+
+@keyframes kid-bounce-soft-kf {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.kid-pop {
+  animation: kid-pop-kf 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kid-gate-enter {
+  animation: kid-gate-enter-kf 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kid-wiggle {
+  animation: kid-wiggle-kf 320ms ease-in-out both;
+}
+
+.kid-float-score {
+  animation: kid-float-up-kf 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kid-bounce-soft {
+  animation: kid-bounce-soft-kf 2.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
