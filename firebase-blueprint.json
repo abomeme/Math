@@ -223,7 +223,10 @@
             "verdict_prime",
             "verdict_composite",
             "special_one",
-            "special_two"
+            "special_two",
+            "final_question",
+            "quiz_pass",
+            "royal_victory"
           ],
           "description": "Identifier of the guided demo, gate, or feedback voice slot."
         },

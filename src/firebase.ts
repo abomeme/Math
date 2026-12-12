@@ -764,7 +764,10 @@ export type VoiceClipId =
   | 'verdict_prime'
   | 'verdict_composite'
   | 'special_one'
-  | 'special_two';
+  | 'special_two'
+  | 'final_question'
+  | 'quiz_pass'
+  | 'royal_victory';
 
 export interface VoiceClipRecord {
   clipId: VoiceClipId;
@@ -827,7 +830,7 @@ export function subscribeVoiceClips(
   onUpdate: (clips: VoiceClipsMap) => void
 ): () => void {
   const path = 'voiceClips';
-  const q = query(collection(db, path), limit(24));
+  const q = query(collection(db, path), limit(30));
   return onSnapshot(
     q,
     (snapshot) => {

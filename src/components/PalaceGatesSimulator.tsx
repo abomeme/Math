@@ -39,6 +39,7 @@ import {
   numberToPlaceDigits,
 } from './PlaceValueNumberInput';
 import { RosesConfettiOverlay } from './RosesConfettiOverlay';
+import { TOTAL_VOICE_SLOTS } from './TeacherVoiceStudio';
 
 const CASTLE_IMG =
   '/src/assets/images/prime_fortress_castle_1797004547427.jpg';
@@ -783,42 +784,47 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
   }, [clearAdvanceTimer]);
 
   const speakGateQuestion = useCallback(
-    (gate: GateEvaluation) => {
+    (gate: GateEvaluation): boolean => {
       const clipId = gateToQuestionClipId(gate.gate);
+      const secretClipId = gateToSecretClipId(gate.gate);
       if (gate.spokenQuestion) {
-        soundEngine.playTeacherVoiceOrSpeak(
-          voiceClips[clipId]?.audioDataUrl,
+        return soundEngine.playTeacherVoiceOrSpeak(
+          voiceClips[clipId]?.audioDataUrl ??
+            voiceClips[secretClipId]?.audioDataUrl,
           gate.spokenQuestion
         );
       }
+      return false;
     },
     [voiceClips]
   );
 
   const speakVerdict = useCallback(
-    (targetPlan: SimulationPlan) => {
+    (targetPlan: SimulationPlan): boolean => {
       if (targetPlan.num === 1) {
-        soundEngine.playTeacherVoiceOrSpeak(
+        return soundEngine.playTeacherVoiceOrSpeak(
           voiceClips.special_one?.audioDataUrl ??
             voiceClips.verdict_composite?.audioDataUrl,
           targetPlan.spokenVerdict
         );
-        return;
       }
       if (targetPlan.num === 2) {
-        soundEngine.playTeacherVoiceOrSpeak(
+        return soundEngine.playTeacherVoiceOrSpeak(
           voiceClips.special_two?.audioDataUrl ??
             voiceClips.verdict_prime?.audioDataUrl,
           targetPlan.spokenVerdict
         );
-        return;
       }
       const clipId: VoiceClipId =
         targetPlan.specialNeither || !targetPlan.isPrime
           ? 'verdict_composite'
           : 'verdict_prime';
-      soundEngine.playTeacherVoiceOrSpeak(
-        voiceClips[clipId]?.audioDataUrl,
+      const fallbackClipUrl =
+        targetPlan.specialNeither || !targetPlan.isPrime
+          ? voiceClips.alarm_wrong?.audioDataUrl
+          : voiceClips.praise_correct?.audioDataUrl;
+      return soundEngine.playTeacherVoiceOrSpeak(
+        voiceClips[clipId]?.audioDataUrl ?? fallbackClipUrl,
         targetPlan.spokenVerdict
       );
     },
@@ -828,9 +834,13 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
   const speakGuardSecret = useCallback(
     (gate: GateEvaluation) => {
       const secretClipId = gateToSecretClipId(gate.gate);
+      const demoClipId = gateToDemoClipId(gate.gate);
+      const questionClipId = gateToQuestionClipId(gate.gate);
       setSpeakingSecret(true);
       soundEngine.playTeacherVoiceOrSpeak(
-        voiceClips[secretClipId]?.audioDataUrl,
+        voiceClips[secretClipId]?.audioDataUrl ??
+          voiceClips[demoClipId]?.audioDataUrl ??
+          voiceClips[questionClipId]?.audioDataUrl,
         gate.secretSpoken,
         () => setSpeakingSecret(false)
       );
@@ -856,15 +866,17 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
       if (num <= 1) {
         setFinalVerdictSolved(true);
         setStageIndex(4);
-        soundEngine.playDetectorCaught();
-        if (shouldSpeak) {
-          soundEngine.playTeacherVoiceOrSpeak(
-            num === 1
-              ? (voiceClips.special_one?.audioDataUrl ??
-                  voiceClips.verdict_composite?.audioDataUrl)
-              : voiceClips.verdict_composite?.audioDataUrl,
-            nextPlan.spokenVerdict
-          );
+        const played = shouldSpeak
+          ? soundEngine.playTeacherVoiceOrSpeak(
+              num === 1
+                ? (voiceClips.special_one?.audioDataUrl ??
+                    voiceClips.verdict_composite?.audioDataUrl)
+                : voiceClips.verdict_composite?.audioDataUrl,
+              nextPlan.spokenVerdict
+            )
+          : false;
+        if (!played) {
+          soundEngine.playDetectorCaught();
         }
         return;
       }
@@ -873,13 +885,15 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
         setFinalVerdictSolved(true);
         setStageIndex(4);
         setConfettiActive(true);
-        soundEngine.playDetectorPrime();
-        if (shouldSpeak) {
-          soundEngine.playTeacherVoiceOrSpeak(
-            voiceClips.special_two?.audioDataUrl ??
-              voiceClips.verdict_prime?.audioDataUrl,
-            nextPlan.spokenVerdict
-          );
+        const played = shouldSpeak
+          ? soundEngine.playTeacherVoiceOrSpeak(
+              voiceClips.special_two?.audioDataUrl ??
+                voiceClips.verdict_prime?.audioDataUrl,
+              nextPlan.spokenVerdict
+            )
+          : false;
+        if (!played) {
+          soundEngine.playDetectorPrime();
         }
         return;
       }
@@ -891,8 +905,10 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
       if (shouldSpeak && nextPlan.gates[0]) {
         const g = nextPlan.gates[0];
         const clipId = gateToQuestionClipId(g.gate);
+        const secretClipId = gateToSecretClipId(g.gate);
         soundEngine.playTeacherVoiceOrSpeak(
-          voiceClips[clipId]?.audioDataUrl,
+          voiceClips[clipId]?.audioDataUrl ??
+            voiceClips[secretClipId]?.audioDataUrl,
           g.spokenQuestion
         );
       }
@@ -1052,18 +1068,16 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
               const decisionClips = voiceClipsRef.current;
               const praiseAudio = decisionClips.praise_correct?.audioDataUrl;
 
-              if (inspectTeacherAudio) {
-                // Keep the guided example purely in Ustad Mujtaba's voice (never interrupt with robotic TTS!)
-                if (praiseAudio) {
-                  soundEngine.playAudioDataUrl(praiseAudio, advanceAfterDecision);
-                } else {
-                  advanceTimerRef.current = window.setTimeout(
-                    advanceAfterDecision,
-                    1450
-                  );
-                }
+              if (praiseAudio) {
+                soundEngine.playAudioDataUrl(praiseAudio, advanceAfterDecision);
+              } else if (inspectTeacherAudio) {
+                advanceTimerRef.current = window.setTimeout(
+                  advanceAfterDecision,
+                  1200
+                );
               } else {
-                soundEngine.speakArabic(
+                soundEngine.playTeacherVoiceOrSpeak(
+                  undefined,
                   script.decisionSpeech,
                   advanceAfterDecision
                 );
@@ -1142,11 +1156,6 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
       triggerFloatingReward(
         nextStreak >= 3 ? `+${stepStars} ⭐ 🔥×${nextStreak}` : `+${stepStars} ⭐`
       );
-      if (nextStreak >= 3 && nextStreak % 3 === 0) {
-        soundEngine.playComboUp();
-      } else {
-        soundEngine.playCorrect();
-      }
 
       const willFinishNow =
         currentGate.outcome === 'catch' ||
@@ -1167,9 +1176,9 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
         nextHint,
       });
 
-      // Wait until the FULL praise/explanation audio finishes completely, then pause briefly and auto-advance!
+      // Wait until Teacher Mujtaba's praise clip finishes completely, then pause briefly and auto-advance!
       clearAdvanceTimer();
-      soundEngine.playTeacherVoiceOrSpeak(
+      const playedPraise = soundEngine.playTeacherVoiceOrSpeak(
         voiceClips.praise_correct?.audioDataUrl,
         `${praiseTitle}! ${currentGate.reason}`,
         () => {
@@ -1179,31 +1188,45 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
             setStageFeedback(null);
 
             if (willFinishNow) {
-              // Ask the student the interactive final classification question before unlocking the full verdict!
+              // Ask the student the interactive final classification question in Ustad Mujtaba's voice!
               setFinalVerdictSolved(false);
               setFinalVerdictChoice(null);
               setFinalVerdictHint(null);
               setStageIndex(4);
-              soundEngine.playGateUnlock();
               const askFinalSpeech =
                 plan.caughtAtGateIndex !== null
                   ? `الآن قرارك الأخير يا ${displayName}! لقد أمسك به الحارس ${plan.gates[plan.caughtAtGateIndex].gate}. بناءً على ذلك، هل العدد ${plan.num} عدد أولي أم غير أولي؟`
                   : `الآن قرارك الأخير يا ${displayName}! لقد اجتاز العدد ${plan.num} جميع الحراس الأربعة بنجاح. بناءً على ذلك، هل العدد ${plan.num} عدد أولي أم غير أولي؟`;
-              soundEngine.speakArabic(askFinalSpeech);
+              const playedFinalQ = soundEngine.playTeacherVoiceOrSpeak(
+                voiceClipsRef.current.final_question?.audioDataUrl ??
+                  voiceClipsRef.current.demo_outro?.audioDataUrl,
+                askFinalSpeech
+              );
+              if (!playedFinalQ) {
+                soundEngine.playGateUnlock();
+              }
             } else {
               const nextIdx = stageIndex + 1;
               setStageIndex(nextIdx);
-              soundEngine.playGateUnlock();
-              if (plan.gates[nextIdx]) {
-                speakGateQuestion(plan.gates[nextIdx]);
+              const playedNextQ = plan.gates[nextIdx]
+                ? speakGateQuestion(plan.gates[nextIdx])
+                : false;
+              if (!playedNextQ) {
+                soundEngine.playGateUnlock();
               }
             }
-          }, 650);
+          }, 550);
         }
       );
+      if (!playedPraise) {
+        if (nextStreak >= 3 && nextStreak % 3 === 0) {
+          soundEngine.playComboUp();
+        } else {
+          soundEngine.playCorrect();
+        }
+      }
     } else {
-      // WRONG CHOICE -> Instant alarm + exact short hint (+ lose 1 heart in Adventure Mode)
-      soundEngine.playAlarmWarning();
+      // WRONG CHOICE -> Teacher Mujtaba's alarm voice (+ lose 1 heart in Adventure Mode)
       setAlarmPulse(true);
       setCorrectStreak(0);
       window.setTimeout(() => setAlarmPulse(false), 850);
@@ -1225,10 +1248,13 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
         spokenDetail: currentGate.wrongFeedbackSpoken,
       });
 
-      soundEngine.playTeacherVoiceOrSpeak(
+      const playedAlarm = soundEngine.playTeacherVoiceOrSpeak(
         voiceClips.alarm_wrong?.audioDataUrl,
         currentGate.wrongFeedbackSpoken
       );
+      if (!playedAlarm) {
+        soundEngine.playAlarmWarning();
+      }
     }
   };
 
@@ -1266,19 +1292,31 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
         setMissionStatus('won');
         setConfettiActive(true);
         triggerFloatingReward(`🏆 مهمة مكتملة! +${totalEarned} ⭐`);
-        soundEngine.playMissionWin();
+        const playedRoyal = soundEngine.playTeacherVoiceOrSpeak(
+          voiceClips.royal_victory?.audioDataUrl ??
+            voiceClips.quiz_pass?.audioDataUrl ??
+            voiceClips.verdict_prime?.audioDataUrl ??
+            voiceClips.praise_correct?.audioDataUrl,
+          plan.spokenVerdict
+        );
+        if (!playedRoyal) {
+          soundEngine.playMissionWin();
+        }
       } else if (plan.isPrime) {
         setConfettiActive(true);
         triggerFloatingReward(`👑 عدد أولي! +${roundBonus} ⭐`);
-        soundEngine.playDetectorPrime();
+        const played = speakVerdict(plan);
+        if (!played) {
+          soundEngine.playDetectorPrime();
+        }
       } else {
         triggerFloatingReward(`✓ أحسنت! +${roundBonus} ⭐`);
-        soundEngine.playStarCollect();
+        const played = speakVerdict(plan);
+        if (!played) {
+          soundEngine.playStarCollect();
+        }
       }
-
-      speakVerdict(plan);
     } else {
-      soundEngine.playAlarmWarning();
       setCorrectStreak(0);
       if (playMode === 'adventure') {
         setMissionHearts((prev) => {
@@ -1295,10 +1333,13 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
           ? `أمسكه الحارس (${plan.gates[plan.caughtAtGateIndex].gate}) ← اختر «لا — غير أولي»!`
           : `يقبل ÷ ${plan.extraDivisor} ← اختر «لا — غير أولي»!`;
       setFinalVerdictHint(hintText);
-      soundEngine.playTeacherVoiceOrSpeak(
+      const playedAlarm = soundEngine.playTeacherVoiceOrSpeak(
         voiceClips.alarm_wrong?.audioDataUrl,
         hintText
       );
+      if (!playedAlarm) {
+        soundEngine.playAlarmWarning();
+      }
     }
   };
 
@@ -1442,7 +1483,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
             >
               <Mic className="h-3.5 w-3.5 text-amber-700" />
               <span className="hidden md:inline">
-                صوت أ. مجتبى ({recordedClipsCount}/21)
+                صوت أ. مجتبى ({recordedClipsCount}/{TOTAL_VOICE_SLOTS})
               </span>
             </button>
           </div>
@@ -1481,7 +1522,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                     setMobileKeypadOpen(false);
                     pickRandomNumber();
                   }}
-                  className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-extrabold text-emerald-900 transition hover:bg-emerald-100 active:scale-95 sm:min-h-[52px] sm:rounded-2xl sm:px-3 whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 text-xs font-extrabold text-emerald-900 transition hover:bg-emerald-100 active:scale-95 sm:min-h-[52px] sm:rounded-2xl sm:px-3 whitespace-nowrap shrink-0"
                 >
                   <Dices className="h-4 w-4 text-emerald-700" />
                   <span>حظك!</span>
@@ -1711,8 +1752,8 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
         </div>
       </div>
 
-      {/* ==================== STRICT ZERO-SCROLL ACTIVE STAGE VIEWPORT ==================== */}
-      <div className="book-math-grid relative flex flex-1 min-h-0 flex-col overflow-hidden p-1.5 sm:p-2.5">
+      {/* ==================== ACTIVE STAGE VIEWPORT (YES/NO BUTTONS ALWAYS FULLY VISIBLE!) ==================== */}
+      <div className="book-math-grid relative flex flex-1 min-h-0 flex-col overflow-y-auto overscroll-contain p-1.5 sm:p-2.5">
         {/* Floating Star / Combo Burst Popup */}
         {floatingReward && (
           <div
@@ -1761,7 +1802,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
             {activeGate && (
               <div
                 key={`${testedNumber}-${activeGate.gate}`}
-                className={`kid-gate-enter flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border-2 transition-all duration-200 ${
+                className={`kid-gate-enter flex flex-1 min-h-fit flex-col rounded-2xl border-2 transition-all duration-200 sm:min-h-0 sm:overflow-hidden ${
                   stageFeedback?.type === 'alarm'
                     ? `border-rose-500 bg-rose-50/60 ring-4 ring-rose-500/20 ${
                         alarmPulse ? 'kid-wiggle' : ''
@@ -1771,9 +1812,9 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                       : `${GATE_STYLES[activeGate.gate].border} bg-white`
                 }`}
               >
-            <div className="flex flex-1 min-h-0 flex-col sm:grid sm:grid-cols-12 sm:items-stretch">
-              {/* Large Illustrated Gate Picture Side (Prominent on Mobile + 50% width on Tablet/Desktop) */}
-              <div className="relative h-[21dvh] min-h-[126px] max-h-[185px] shrink-0 overflow-hidden bg-slate-100 sm:col-span-6 sm:h-full sm:min-h-0 sm:max-h-none">
+            <div className="flex flex-1 flex-col sm:grid sm:min-h-0 sm:grid-cols-12 sm:items-stretch">
+              {/* Illustrated Gate Picture Side (Compact on Mobile so Yes/No Buttons Stay Above the Fold!) */}
+              <div className="relative h-[13dvh] min-h-[76px] max-h-[108px] shrink-0 overflow-hidden rounded-t-[14px] bg-slate-100 sm:col-span-5 sm:h-full sm:min-h-0 sm:max-h-none sm:rounded-t-none sm:rounded-r-[14px]">
                 {!failedImages[String(activeGate.gate)] ? (
                   <img
                     src={GATE_IMAGES[activeGate.gate]}
@@ -1797,35 +1838,35 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                   </div>
                 )}
 
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 via-black/40 to-transparent sm:h-24" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/80 via-black/40 to-transparent sm:h-24" />
 
                 {/* Big Gate Number Badge */}
                 <div
-                  className={`absolute top-2 right-2 flex h-9 w-9 items-center justify-center rounded-xl border-2 border-white text-lg font-black shadow-md tabular-nums sm:h-10 sm:w-10 sm:text-xl ${GATE_STYLES[activeGate.gate].badgeBg}`}
+                  className={`absolute top-1.5 right-2 flex h-8 w-8 items-center justify-center rounded-xl border-2 border-white text-base font-black shadow-md tabular-nums sm:top-2 sm:h-10 sm:w-10 sm:text-xl ${GATE_STYLES[activeGate.gate].badgeBg}`}
                 >
                   {activeGate.gate}
                 </div>
 
                 {/* Tested Number Badge Right on the Gate Scene */}
-                <div className="absolute top-2 left-2 flex items-center gap-1 rounded-xl border-2 border-white bg-sky-700 px-2.5 py-0.5 text-white shadow-md sm:rounded-2xl sm:px-3 sm:py-1">
-                  <span className="text-xl font-black leading-none tabular-nums sm:text-3xl">
+                <div className="absolute top-1.5 left-2 flex items-center gap-1 rounded-xl border-2 border-white bg-sky-700 px-2 py-0.5 text-white shadow-md sm:top-2 sm:rounded-2xl sm:px-3 sm:py-1">
+                  <span className="text-lg font-black leading-none tabular-nums sm:text-3xl">
                     {testedNumber}
                   </span>
                 </div>
 
                 {/* Teacher-Guard Medallion at the Gate */}
-                <div className="absolute inset-x-2 bottom-2 flex items-end justify-between gap-2">
+                <div className="absolute inset-x-2 bottom-1.5 flex items-end justify-between gap-2 sm:bottom-2">
                   <div className="flex items-center gap-2">
                     <div className="relative shrink-0">
                       <img
                         src={TEACHER_GUARD_PHOTO}
                         alt={`أ. ${TEACHER_DISPLAY_NAME}`}
-                        className={`h-11 w-11 rounded-full border-2 border-white bg-white object-cover object-top shadow-md sm:h-16 sm:w-16 ${
+                        className={`h-9 w-9 rounded-full border-2 border-white bg-white object-cover object-top shadow-md sm:h-16 sm:w-16 ${
                           speakingSecret ? 'ring-4 ring-amber-300/80' : ''
                         }`}
                       />
                       <span
-                        className={`absolute -bottom-1 -left-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white text-[10px] font-black shadow-md tabular-nums sm:h-6 sm:w-6 sm:text-xs ${GATE_STYLES[activeGate.gate].badgeBg}`}
+                        className={`absolute -bottom-1 -left-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-white text-[9px] font-black shadow-md tabular-nums sm:h-6 sm:w-6 sm:text-xs ${GATE_STYLES[activeGate.gate].badgeBg}`}
                       >
                         {activeGate.gate}
                       </span>
@@ -1837,8 +1878,8 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                 </div>
               </div>
 
-              {/* ZERO-SCROLL Interactive Kids Panel: Spotlight + Short Question + GIANT Yes/No + 1-Line Feedback/Secret */}
-              <div className="flex flex-1 min-h-0 flex-col justify-between gap-1.5 overflow-hidden p-2 sm:col-span-6 sm:justify-center sm:gap-3.5 sm:p-4">
+              {/* Interactive Kids Panel: Spotlight + Question + ALWAYS-VISIBLE GIANT YES/NO + Feedback/Secret */}
+              <div className="flex flex-1 flex-col justify-start gap-2 p-2 sm:col-span-7 sm:min-h-0 sm:justify-center sm:gap-3 sm:overflow-y-auto sm:p-4">
                 {/* 1. Place-Value Focus Chip */}
                 <div
                   className={`flex shrink-0 items-center justify-between gap-2 rounded-xl border-2 px-2.5 py-1 sm:px-3 sm:py-1.5 ${GATE_STYLES[activeGate.gate].secretBg}`}
@@ -1846,21 +1887,21 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                   <span className="text-xs font-black sm:text-sm">
                     {activeGate.focusLabel}:
                   </span>
-                  <span className="inline-flex min-w-[40px] items-center justify-center rounded-lg border border-white bg-white px-2.5 py-0.5 text-lg font-black text-slate-950 shadow-xs tabular-nums sm:text-2xl">
+                  <span className="inline-flex min-w-[36px] items-center justify-center rounded-lg border border-white bg-white px-2 py-0.5 text-base font-black text-slate-950 shadow-xs tabular-nums sm:text-2xl">
                     {activeGate.focusValue}
                   </span>
                 </div>
 
-                {/* 2. Short Kid-Friendly Question + Replay Voice */}
+                {/* 2. Short Kid-Friendly Question + Replay Ustad Mujtaba Voice */}
                 <div className="flex shrink-0 items-center justify-between gap-2">
-                  <h3 className="text-base font-black leading-snug text-slate-900 sm:text-xl lg:text-2xl">
+                  <h3 className="text-sm font-black leading-snug text-slate-900 sm:text-xl lg:text-2xl">
                     {activeGate.cardQuestion}
                   </h3>
                   <button
                     type="button"
                     disabled={stageFeedback?.type === 'correct'}
                     onClick={() => speakGateQuestion(activeGate)}
-                    aria-label="اسمع السؤال"
+                    aria-label="اسمع السؤال بصوت الأستاذ مجتبى"
                     className="inline-flex h-8 items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-2.5 text-xs font-extrabold text-sky-900 transition hover:bg-sky-100 disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
                     <Volume2 className="h-4 w-4 text-sky-700" />
@@ -1868,7 +1909,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                   </button>
                 </div>
 
-                {/* 3. GIANT YES / NO BUTTONS */}
+                {/* 3. GIANT ALWAYS-VISIBLE YES / NO BUTTONS */}
                 <div
                   role="radiogroup"
                   aria-label={activeGate.cardQuestion}
@@ -1880,7 +1921,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                     aria-checked={selectedChoice === 'yes'}
                     disabled={stageFeedback?.type === 'correct' || isDemoMode}
                     onClick={() => handleCheckChoice('yes')}
-                    className={`flex min-h-[58px] items-center justify-center gap-2 rounded-2xl border-2 px-3 py-2 text-2xl font-black shadow-xs transition active:scale-[0.98] sm:min-h-[78px] sm:text-3xl ${
+                    className={`flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border-2 px-3 py-2 text-xl font-black shadow-xs transition active:scale-[0.98] sm:min-h-[72px] sm:text-3xl ${
                       selectedChoice === 'yes' &&
                       stageFeedback?.type === 'correct'
                         ? activeGate.outcome === 'catch'
@@ -1919,7 +1960,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                     aria-checked={selectedChoice === 'no'}
                     disabled={stageFeedback?.type === 'correct' || isDemoMode}
                     onClick={() => handleCheckChoice('no')}
-                    className={`flex min-h-[58px] items-center justify-center gap-2 rounded-2xl border-2 px-3 py-2 text-2xl font-black shadow-xs transition active:scale-[0.98] sm:min-h-[78px] sm:text-3xl ${
+                    className={`flex min-h-[54px] items-center justify-center gap-2 rounded-2xl border-2 px-3 py-2 text-xl font-black shadow-xs transition active:scale-[0.98] sm:min-h-[72px] sm:text-3xl ${
                       selectedChoice === 'no' &&
                       stageFeedback?.type === 'correct'
                         ? 'border-emerald-600 bg-emerald-600 text-white shadow-md'
@@ -2014,10 +2055,10 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
           </div>
         )}
 
-        {/* ==================== FINAL PALACE STAGE: ZERO-SCROLL INTERACTIVE DECISION -> VERDICT ==================== */}
+        {/* ==================== FINAL PALACE STAGE: ALWAYS-VISIBLE YES/NO DECISION -> VERDICT ==================== */}
         {stageIndex === 4 && (
           <div
-            className={`kid-pop flex flex-1 min-h-0 flex-col overflow-hidden rounded-2xl border-2 shadow-sm ${
+            className={`kid-pop flex flex-1 min-h-fit flex-col rounded-2xl border-2 shadow-sm sm:min-h-0 sm:overflow-hidden ${
               !finalVerdictSolved
                 ? 'border-sky-400 bg-sky-50/75 text-slate-900'
                 : plan.isPrime
@@ -2027,8 +2068,8 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                     : 'border-rose-500 bg-rose-50/90 text-rose-950'
             }`}
           >
-            <div className="flex flex-1 min-h-0 flex-col sm:grid sm:grid-cols-12 sm:items-stretch">
-              <div className="relative h-[22dvh] min-h-[130px] max-h-[195px] shrink-0 overflow-hidden bg-amber-100 sm:col-span-6 sm:h-full sm:min-h-0 sm:max-h-none">
+            <div className="flex flex-1 flex-col sm:grid sm:min-h-0 sm:grid-cols-12 sm:items-stretch">
+              <div className="relative h-[13dvh] min-h-[78px] max-h-[112px] shrink-0 overflow-hidden rounded-t-[14px] bg-amber-100 sm:col-span-5 sm:h-full sm:min-h-0 sm:max-h-none sm:rounded-t-none sm:rounded-r-[14px]">
                 {!failedImages['castle'] ? (
                   <img
                     src={CASTLE_IMG}
@@ -2050,7 +2091,7 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                 )}
                 {finalVerdictSolved && plan.isPrime && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center bg-emerald-900/50 text-white">
-                    <Crown className="kid-bounce-soft h-9 w-9 text-amber-300 sm:h-11 sm:w-11" />
+                    <Crown className="kid-bounce-soft h-8 w-8 text-amber-300 sm:h-11 sm:w-11" />
                     <span className="mt-1 text-sm font-black sm:text-lg">
                       ✓ أولي — دخل القصر!
                     </span>
@@ -2061,14 +2102,14 @@ export const PalaceGatesSimulator: React.FC<PalaceGatesSimulatorProps> = ({
                     <span className="text-xl font-black sm:text-3xl tabular-nums">
                       ({testedNumber})
                     </span>
-                    <span className="mt-0.5 text-sm font-black sm:text-lg">
+                    <span className="mt-0.5 text-xs font-black sm:text-lg">
                       أولي أم غير أولي؟
                     </span>
                   </div>
                 )}
               </div>
 
-              <div className="flex flex-1 min-h-0 flex-col justify-between gap-2 overflow-hidden p-2.5 sm:col-span-6 sm:justify-center sm:gap-4 sm:p-5">
+              <div className="flex flex-1 flex-col justify-start gap-2 p-2.5 sm:col-span-7 sm:min-h-0 sm:justify-center sm:gap-4 sm:overflow-y-auto sm:p-5">
                 {!finalVerdictSolved ? (
                   <div className="flex flex-col gap-2 sm:gap-3">
                     <h3 className="text-base font-black text-slate-900 sm:text-xl">

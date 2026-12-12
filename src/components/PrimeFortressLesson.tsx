@@ -332,44 +332,71 @@ export const PrimeFortressLesson: React.FC<PrimeFortressLessonProps> = ({
           </div>
 
           <div className="grid flex-1 min-h-0 grid-cols-2 gap-2 sm:gap-3">
-            {GUARDS_REFERENCE.map((guard) => (
-              <article
-                key={guard.number}
-                className={`kid-pop flex min-h-0 flex-col justify-between rounded-2xl border p-2.5 sm:p-4 ${guard.colorClasses}`}
-              >
-                <div className="flex items-center gap-2">
-                  <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-base font-black tabular-nums sm:h-10 sm:w-10 sm:text-xl ${guard.numBadgeClasses}`}
-                  >
-                    {guard.number}
-                  </div>
-                  <h4 className="text-xs font-black text-slate-900 sm:text-base">
-                    {guard.name}
-                  </h4>
-                </div>
+            {GUARDS_REFERENCE.map((guard) => {
+              const secretClipUrl =
+                guard.number === 2
+                  ? (voiceClips.secret_2?.audioDataUrl ?? voiceClips.demo_gate_2?.audioDataUrl ?? voiceClips.guard_2?.audioDataUrl)
+                  : guard.number === 3
+                    ? (voiceClips.secret_3?.audioDataUrl ?? voiceClips.demo_gate_3?.audioDataUrl ?? voiceClips.guard_3?.audioDataUrl)
+                    : guard.number === 5
+                      ? (voiceClips.secret_5?.audioDataUrl ?? voiceClips.demo_gate_5?.audioDataUrl ?? voiceClips.guard_5?.audioDataUrl)
+                      : (voiceClips.secret_7?.audioDataUrl ?? voiceClips.demo_gate_7?.audioDataUrl ?? voiceClips.guard_7?.audioDataUrl);
 
-                <p className="text-xs font-black text-slate-900 sm:text-base">
-                  {guard.rule}
-                </p>
-
-                <p className="text-[11px] font-bold text-slate-600 sm:text-xs">
-                  {guard.heroNote}
-                </p>
-
-                <div className="flex flex-wrap gap-1 sm:gap-1.5">
-                  {guard.examples.map((ex) => (
+              return (
+                <article
+                  key={guard.number}
+                  className={`kid-pop flex min-h-0 flex-col justify-between rounded-2xl border p-2.5 sm:p-4 ${guard.colorClasses}`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-base font-black tabular-nums sm:h-10 sm:w-10 sm:text-xl ${guard.numBadgeClasses}`}
+                      >
+                        {guard.number}
+                      </div>
+                      <h4 className="truncate text-xs font-black text-slate-900 sm:text-base">
+                        {guard.name}
+                      </h4>
+                    </div>
                     <button
-                      key={ex.value}
                       type="button"
-                      onClick={() => handleTestOnPalaceDoors(ex.value)}
-                      className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-extrabold text-slate-800 tabular-nums transition hover:border-sky-400 hover:bg-sky-50 active:scale-95 sm:h-8 sm:px-2.5"
+                      onClick={() =>
+                        soundEngine.playTeacherVoiceOrSpeak(
+                          secretClipUrl,
+                          `${guard.name}: ${guard.rule}. ${guard.heroNote}`
+                        )
+                      }
+                      aria-label={`استمع إلى ${guard.name} بصوت الأستاذ مجتبى`}
+                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 text-[11px] font-extrabold text-sky-900 transition hover:bg-sky-50 active:scale-95"
                     >
-                      جرّب {ex.label}
+                      <Volume2 className="h-3.5 w-3.5 text-sky-700" />
+                      <span className="hidden sm:inline">أ. مجتبى</span>
                     </button>
-                  ))}
-                </div>
-              </article>
-            ))}
+                  </div>
+
+                  <p className="text-xs font-black text-slate-900 sm:text-base">
+                    {guard.rule}
+                  </p>
+
+                  <p className="text-[11px] font-bold text-slate-600 sm:text-xs">
+                    {guard.heroNote}
+                  </p>
+
+                  <div className="flex flex-wrap gap-1 sm:gap-1.5">
+                    {guard.examples.map((ex) => (
+                      <button
+                        key={ex.value}
+                        type="button"
+                        onClick={() => handleTestOnPalaceDoors(ex.value)}
+                        className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-extrabold text-slate-800 tabular-nums transition hover:border-sky-400 hover:bg-sky-50 active:scale-95 sm:h-8 sm:px-2.5"
+                      >
+                        جرّب {ex.label}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           {/* Slim 1-Line Number 1 & Prime Rule Footer */}
@@ -397,6 +424,7 @@ export const PrimeFortressLesson: React.FC<PrimeFortressLessonProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto pb-2">
           <PrimeQuizArena
             progress={progress}
+            voiceClips={voiceClips}
             onRecordExamResult={onRecordExamResult}
           />
         </div>

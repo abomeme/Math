@@ -8,8 +8,10 @@ import {
   RotateCcw,
   Share2,
   Trophy,
+  Volume2,
   XCircle,
 } from 'lucide-react';
+import type { VoiceClipsMap } from '../firebase';
 import {
   MEDAL_META,
   PRIME_QUIZ_LEVELS,
@@ -28,11 +30,13 @@ const ROYAL_CROWN_IMG =
 
 interface PrimeQuizArenaProps {
   progress: StudentProgressState;
+  voiceClips?: VoiceClipsMap;
   onRecordExamResult: (level: number, score: number) => void;
 }
 
 export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
   progress,
+  voiceClips = {},
   onRecordExamResult,
 }) => {
   const [activeLevelNum, setActiveLevelNum] = useState<number | null>(null);
@@ -62,6 +66,35 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
     [activeLevelNum]
   );
 
+  const playRoyalTeacherVoice = () => {
+    const clipUrl =
+      voiceClips.royal_victory?.audioDataUrl ??
+      voiceClips.quiz_pass?.audioDataUrl ??
+      voiceClips.verdict_prime?.audioDataUrl ??
+      voiceClips.praise_correct?.audioDataUrl;
+    const played = soundEngine.playTeacherVoiceOrSpeak(
+      clipUrl,
+      `ألف مبروك يا ${studentDisplayName}! حصلت على التاج الملكي للأعداد الأولية!`
+    );
+    if (!played) {
+      soundEngine.playRoyalVictory();
+    }
+  };
+
+  const playExamPassTeacherVoice = () => {
+    const clipUrl =
+      voiceClips.quiz_pass?.audioDataUrl ??
+      voiceClips.verdict_prime?.audioDataUrl ??
+      voiceClips.praise_correct?.audioDataUrl;
+    const played = soundEngine.playTeacherVoiceOrSpeak(
+      clipUrl,
+      `مبروك النجاح يا ${studentDisplayName}!`
+    );
+    if (!played) {
+      soundEngine.playExamPass();
+    }
+  };
+
   const startLevel = (lvl: number) => {
     soundEngine.playClick();
     setActiveLevelNum(lvl);
@@ -80,9 +113,21 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
     setSelectedOption(optionIdx);
     if (isRight) {
       setScore((prev) => prev + 1);
-      soundEngine.playCorrect();
+      const played = soundEngine.playTeacherVoiceOrSpeak(
+        voiceClips.praise_correct?.audioDataUrl,
+        `أحسنت يا ${studentDisplayName}! إجابة صحيحة!`
+      );
+      if (!played) {
+        soundEngine.playCorrect();
+      }
     } else {
-      soundEngine.playWrong();
+      const played = soundEngine.playTeacherVoiceOrSpeak(
+        voiceClips.alarm_wrong?.audioDataUrl,
+        'حاول مرة أخرى يا بطل!'
+      );
+      if (!played) {
+        soundEngine.playWrong();
+      }
     }
   };
 
@@ -98,15 +143,21 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
       onRecordExamResult(activeLevel.level, score);
       if (score >= 3) {
         if (activeLevel.level === 20) {
-          soundEngine.playRoyalVictory();
+          playRoyalTeacherVoice();
           setShowRoyalScreen(true);
           setShowCelebration(true);
         } else {
-          soundEngine.playExamPass();
+          playExamPassTeacherVoice();
           setShowCelebration(true);
         }
       } else {
-        soundEngine.playWrong();
+        const played = soundEngine.playTeacherVoiceOrSpeak(
+          voiceClips.alarm_wrong?.audioDataUrl,
+          `لا تستسلم يا ${studentDisplayName}! أعد المحاولة وستنجح بالتأكيد!`
+        );
+        if (!played) {
+          soundEngine.playWrong();
+        }
       }
     }
   };
@@ -180,6 +231,15 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
               <Share2 className="h-5 w-5" />
               <span>مشاركة النتيجة عبر واتساب</span>
             </a>
+
+            <button
+              type="button"
+              onClick={playRoyalTeacherVoice}
+              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-sky-300 bg-sky-50 px-5 py-3 text-sm font-bold text-sky-900 transition hover:bg-sky-100 sm:w-auto"
+            >
+              <Volume2 className="h-4 w-4 text-sky-700" />
+              <span>اسمع تهنئة أ. مجتبى</span>
+            </button>
 
             <button
               type="button"
@@ -475,7 +535,7 @@ export const PrimeQuizArena: React.FC<PrimeQuizArenaProps> = ({
                   setScore(progress.levels[20]?.bestScore ?? 5);
                   setShowRoyalScreen(true);
                   setShowCelebration(true);
-                  soundEngine.playRoyalVictory();
+                  playRoyalTeacherVoice();
                 }}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-amber-600"
               >

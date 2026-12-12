@@ -228,7 +228,36 @@ const VOICE_SLOTS: VoiceSlotConfig[] = [
       'أحسنت يا بطل! الرقم اثنان هو الرقم الزوجي الوحيد الذي يكون أولياً، لأن له قاسمين مختلفين فقط هما الواحد والاثنان، لذلك يدخل قصر الأعداد الأولية!',
     accentClass: 'border-emerald-300 bg-emerald-50/70',
   },
+  {
+    id: 'final_question',
+    group: 'questions',
+    title: 'سؤال القرار الأخير (هل العدد أولي أم غير أولي؟)',
+    subtitle: 'يُشغَّل بصوتك بعد انتهاء فحص الحراس ليختار الطالب أولي أم غير أولي',
+    suggestedScript:
+      'الآن قرارك الأخير يا بطل! بناءً على ما رأيته أمام الحراس، هل هذا العدد أولي أم غير أولي؟ اختر نعم أولي أو لا غير أولي.',
+    accentClass: 'border-sky-300 bg-sky-50/60',
+  },
+  {
+    id: 'quiz_pass',
+    group: 'feedback',
+    title: 'تهنئة النجاح في الاختبارات الـ 20',
+    subtitle: 'يُشغَّل بصوتك عند نجاح الطالب في أي اختبار من اختبارات قلعة الأعداد الأولية',
+    suggestedScript:
+      'مبروك النجاح يا بطل! أحسنت الأداء في هذا الاختبار، واصل التقدم نحو التاج الملكي للأعداد الأولية!',
+    accentClass: 'border-emerald-300 bg-emerald-50/70',
+  },
+  {
+    id: 'royal_victory',
+    group: 'feedback',
+    title: 'تتويج البطل بالتاج الملكي ومهمة المغامرة',
+    subtitle: 'يُشغَّل بصوتك عند إكمال مهمة المغامرة أو اجتياز الاختبار العشرين والتتويج الملكي',
+    suggestedScript:
+      'ألف مبروك يا بطل الأعداد الأولية! لقد حصلت على التاج الملكي بجدارة، وتاني ما حتواجهك أي مشكلة في مسألة الأعداد الأولية!',
+    accentClass: 'border-amber-400 bg-amber-50/85',
+  },
 ];
+
+export const TOTAL_VOICE_SLOTS = VOICE_SLOTS.length;
 
 const GROUPS: { id: VoiceSlotConfig['group']; title: string; desc: string }[] = [
   {

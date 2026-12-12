@@ -240,7 +240,7 @@ export const PlaceValueNumberInput: React.FC<PlaceValueNumberInputProps> = ({
                     </span>
                   </div>
 
-                  {/* Mobile (< sm): Large 48px tall box with 40px bold digit */}
+                  {/* Mobile (< sm): Compact crisp box with bold digit */}
                   <div className="flex items-center justify-center bg-slate-50/45 sm:hidden">
                     <label
                       htmlFor={`place-box-mob-${col.key}`}
@@ -260,7 +260,7 @@ export const PlaceValueNumberInput: React.FC<PlaceValueNumberInputProps> = ({
                         handleDigitInput(col.key, e.target.value)
                       }
                       onKeyDown={(e) => handleKeyDown(e, col.key)}
-                      className={`h-12 w-full min-w-0 bg-transparent text-center text-4xl font-black leading-none tabular-nums outline-none transition placeholder:text-slate-300 focus:bg-white ${col.textColor}`}
+                      className={`h-10 w-full min-w-0 bg-transparent text-center text-3xl font-black leading-none tabular-nums outline-none transition placeholder:text-slate-300 focus:bg-white ${col.textColor}`}
                     />
                   </div>
 
@@ -313,11 +313,11 @@ export const PlaceValueNumberInput: React.FC<PlaceValueNumberInputProps> = ({
 
           {/* Large Composed Number Readout + Submit + Clear + Extra Actions */}
           <div className="flex items-stretch gap-1.5 shrink-0">
-            <div className="flex min-h-[42px] items-center gap-1.5 rounded-xl border-2 border-sky-400 bg-sky-50/85 px-2.5 sm:min-h-[52px] sm:rounded-2xl sm:gap-2 sm:px-3.5">
+            <div className="flex min-h-[38px] items-center gap-1.5 rounded-xl border-2 border-sky-400 bg-sky-50/85 px-2.5 sm:min-h-[52px] sm:rounded-2xl sm:gap-2 sm:px-3.5">
               <span className="text-[11px] font-extrabold text-sky-800 sm:text-xs">
                 العدد:
               </span>
-              <span className="text-2xl font-black leading-none tracking-wide text-sky-950 tabular-nums sm:text-4xl lg:text-5xl">
+              <span className="text-xl font-black leading-none tracking-wide text-sky-950 tabular-nums sm:text-4xl lg:text-5xl">
                 {assembledNumber !== null ? assembledNumber : '—'}
               </span>
             </div>
@@ -329,7 +329,7 @@ export const PlaceValueNumberInput: React.FC<PlaceValueNumberInputProps> = ({
                   onSubmitNumber(assembledNumber);
                 }
               }}
-              className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-700 px-3 text-xs font-extrabold text-white shadow-xs transition hover:bg-sky-800 active:scale-[0.98] disabled:opacity-50 sm:min-h-[52px] sm:rounded-2xl sm:flex-initial sm:px-4 sm:text-base whitespace-nowrap"
+              className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-700 px-3 text-xs font-extrabold text-white shadow-xs transition hover:bg-sky-800 active:scale-[0.98] disabled:opacity-50 sm:min-h-[52px] sm:rounded-2xl sm:flex-initial sm:px-4 sm:text-base whitespace-nowrap"
             >
               {submitIcon}
               <span>{submitLabel}</span>
@@ -339,7 +339,7 @@ export const PlaceValueNumberInput: React.FC<PlaceValueNumberInputProps> = ({
               onClick={handleClear}
               title="مسح الخانات"
               aria-label="مسح الخانات"
-              className="inline-flex min-h-[42px] w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 sm:min-h-[52px] sm:w-11 sm:rounded-2xl"
+              className="inline-flex min-h-[38px] w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 sm:min-h-[52px] sm:w-11 sm:rounded-2xl"
             >
               <RotateCcw className="h-4 w-4" />
             </button>

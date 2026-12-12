@@ -87,16 +87,17 @@ class SoundEngine {
   private activePlaybackId = 0;
   private activeFallbackTimer: number | null = null;
   private muted = false;
-  private strictTeacherOnly = false;
+  private strictTeacherOnly = true;
 
   constructor() {
     try {
       this.muted = localStorage.getItem(MUTE_KEY) === '1';
-      this.strictTeacherOnly =
-        localStorage.getItem(STRICT_TEACHER_VOICE_KEY) === '1';
+      const savedStrict = localStorage.getItem(STRICT_TEACHER_VOICE_KEY);
+      // Default to Teacher Mujtaba's voice only (strict = true) unless explicitly disabled
+      this.strictTeacherOnly = savedStrict !== '0';
     } catch {
       this.muted = false;
-      this.strictTeacherOnly = false;
+      this.strictTeacherOnly = true;
     }
   }
 
@@ -182,7 +183,7 @@ class SoundEngine {
           if (this.activePlaybackId === playbackId) {
             onComplete();
           }
-        }, 2000);
+        }, 950);
       }
       return false;
     }
@@ -233,7 +234,7 @@ class SoundEngine {
         // Autoplay restriction fallback: complete cleanly after brief pause
         if (finished || this.activePlaybackId !== playbackId) return;
         this.clearFallbackTimer();
-        this.activeFallbackTimer = window.setTimeout(finishOnce, 2200);
+        this.activeFallbackTimer = window.setTimeout(finishOnce, 1400);
       });
       return true;
     } catch {
@@ -246,7 +247,7 @@ class SoundEngine {
     customAudioDataUrl: string | undefined,
     fallbackText: string,
     onComplete?: () => void
-  ): void {
+  ): boolean {
     if (this.muted) {
       if (onComplete) {
         const playbackId = ++this.activePlaybackId;
@@ -255,13 +256,13 @@ class SoundEngine {
           if (this.activePlaybackId === playbackId) {
             onComplete();
           }
-        }, 2200);
+        }, 900);
       }
-      return;
+      return false;
     }
     if (customAudioDataUrl && customAudioDataUrl.startsWith('data:audio/')) {
       const ok = this.playAudioDataUrl(customAudioDataUrl, onComplete);
-      if (ok) return;
+      if (ok) return true;
     }
     if (this.strictTeacherOnly) {
       // Never play synthetic robotic voice when strict teacher-voice mode is enabled
@@ -272,11 +273,12 @@ class SoundEngine {
           if (this.activePlaybackId === playbackId) {
             onComplete();
           }
-        }, 2000);
+        }, 900);
       }
-      return;
+      return false;
     }
     this.speakArabic(fallbackText, onComplete);
+    return false;
   }
 
   public speakArabic(text: string, onComplete?: () => void): void {

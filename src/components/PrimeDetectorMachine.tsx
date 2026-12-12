@@ -68,34 +68,33 @@ export const PrimeDetectorMachine: React.FC<PrimeDetectorMachineProps> = ({
     };
   }, []);
 
-  const speakAnalysisResult = (analysis: PrimeAnalysisResult) => {
+  const speakAnalysisResult = (analysis: PrimeAnalysisResult): boolean => {
     if (analysis.input === 1) {
-      soundEngine.playTeacherVoiceOrSpeak(
+      return soundEngine.playTeacherVoiceOrSpeak(
         voiceClips.special_one?.audioDataUrl ??
           voiceClips.verdict_composite?.audioDataUrl,
         'انتبه يا بطل! هذا الرقم واحد يُصنّف غير أولي، والشرط أن العدد الأولي يجب أن يكون له قاسمان مختلفان فقط هما الواحد ونفسه، أما الرقم واحد فله قاسم واحد فقط هو نفسه، لذلك يُصنّف غير أولي ولا يدخل قصر الأعداد الأولية.'
       );
-      return;
     }
     if (analysis.input === 2) {
-      soundEngine.playTeacherVoiceOrSpeak(
+      return soundEngine.playTeacherVoiceOrSpeak(
         voiceClips.special_two?.audioDataUrl ??
           voiceClips.verdict_prime?.audioDataUrl,
         'أحسنت يا بطل! الرقم اثنان هو الرقم الزوجي الوحيد الذي يكون أولياً، لأن له قاسمين مختلفين فقط هما الواحد والاثنان، لذلك يدخل قصر الأعداد الأولية!'
       );
-      return;
     }
     if (analysis.classification === 'prime') {
-      soundEngine.playTeacherVoiceOrSpeak(
-        voiceClips.verdict_prime?.audioDataUrl,
-        `${analysis.headline}. ${analysis.explanation}`
-      );
-    } else {
-      soundEngine.playTeacherVoiceOrSpeak(
-        voiceClips.verdict_composite?.audioDataUrl,
+      return soundEngine.playTeacherVoiceOrSpeak(
+        voiceClips.verdict_prime?.audioDataUrl ??
+          voiceClips.praise_correct?.audioDataUrl,
         `${analysis.headline}. ${analysis.explanation}`
       );
     }
+    return soundEngine.playTeacherVoiceOrSpeak(
+      voiceClips.verdict_composite?.audioDataUrl ??
+        voiceClips.alarm_wrong?.audioDataUrl,
+      `${analysis.headline}. ${analysis.explanation}`
+    );
   };
 
   const runAnalysis = (parsed: number) => {
@@ -114,14 +113,13 @@ export const PrimeDetectorMachine: React.FC<PrimeDetectorMachineProps> = ({
     const analysis = analyzeNumberWithGuards(parsed);
     setResult(analysis);
 
-    if (analysis.classification === 'prime') {
-      soundEngine.playDetectorPrime();
-    } else {
-      soundEngine.playDetectorCaught();
-    }
-
-    if (parsed === 1 || parsed === 2) {
-      speakAnalysisResult(analysis);
+    const playedTeacherVoice = speakAnalysisResult(analysis);
+    if (!playedTeacherVoice) {
+      if (analysis.classification === 'prime') {
+        soundEngine.playDetectorPrime();
+      } else {
+        soundEngine.playDetectorCaught();
+      }
     }
   };
 
@@ -245,7 +243,7 @@ export const PrimeDetectorMachine: React.FC<PrimeDetectorMachineProps> = ({
                     className="inline-flex h-8 items-center gap-1 rounded-lg border border-current/20 bg-white/80 px-2.5 text-xs font-extrabold transition hover:bg-white whitespace-nowrap"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
-                    <span>اسمع النتيجة</span>
+                    <span>اسمع بصوت أ. مجتبى</span>
                   </button>
                 </div>
                 <h3 className="mt-1 text-lg font-extrabold sm:text-xl">
